@@ -1,0 +1,68 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "boardlift"
+description = "Turns lecture videos into a clean PDF of everything that was on the board"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Mehul Kumar" }]
+requires-python = ">=3.11"
+keywords = ["lecture", "slides", "pdf", "video", "whiteboard", "notes", "ocr"]
+classifiers = ["Environment :: Win32 (MS Windows)", "Intended Audience :: Education", "Programming Language :: Python :: 3", "Topic :: Education", "Topic :: Multimedia :: Video :: Capture"]
+dynamic = ["version"]
+dependencies = [
+  "numpy>=2.0",
+  "opencv-python-headless>=4.10",
+  "reportlab>=4.2",
+  "starlette>=0.40",
+  "uvicorn>=0.30",
+  "yt-dlp>=2025.1",
+  "imageio-ffmpeg>=0.5",
+  "pywebview>=5.3",
+  "onnxruntime-directml>=1.20; sys_platform == 'win32'",
+  "onnxruntime>=1.20; sys_platform != 'win32'",
+  "winrt-runtime>=3; sys_platform == 'win32'",
+  "winrt-Windows.Foundation>=3; sys_platform == 'win32'",
+  "winrt-Windows.Foundation.Collections>=3; sys_platform == 'win32'",
+  "winrt-Windows.Globalization>=3; sys_platform == 'win32'",
+  "winrt-Windows.Graphics.Imaging>=3; sys_platform == 'win32'",
+  "winrt-Windows.Media.Ocr>=3; sys_platform == 'win32'",
+  "winrt-Windows.Storage.Streams>=3; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.7", "pillow>=10", "pypdfium2>=4.30"]
+
+[project.scripts]
+boardlift = "boardlift.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/MehulKumars/boardlift"
+Issues = "https://github.com/MehulKumars/boardlift/issues"
+
+[tool.hatch.version]
+path = "src/boardlift/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/boardlift"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "demo/make_demo.py", "README.md", "LICENSE", "THIRD_PARTY.md"]
+
+[tool.ruff]
+line-length = 240
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501", "E731", "RUF001", "RUF002", "RUF003", "SIM108", "E741"]
+
+[tool.ruff.lint.per-file-ignores]
+"demo/*" = ["B007", "B905", "E702"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "demo"]
+markers = ["slow: runs the whole pipeline on a generated lecture"]
