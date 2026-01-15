@@ -14,3 +14,5 @@ T = TypeVar("T")
 R = TypeVar("R")
 
 
+class Cancelled(Exception):
+    """The user stopped the job."""
