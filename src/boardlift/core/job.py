@@ -16,3 +16,7 @@ R = TypeVar("R")
 
 class Cancelled(Exception):
     """The user stopped the job."""
+
+
+class UserError(Exception):
+    """Something the user can act on. The message is shown as it is."""
