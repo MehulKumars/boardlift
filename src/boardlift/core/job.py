@@ -20,3 +20,18 @@ class Cancelled(Exception):
 
 class UserError(Exception):
     """Something the user can act on. The message is shown as it is."""
+
+
+class Job:
+    """Handed through the whole pipeline. Every loop calls `tick()`, so pause and cancel are quick."""
+
+    def __init__(self, report: Callable[[dict[str, Any]], None] | None = None, gentle: bool = False):
+        self._report = report or (lambda _: None)
+        self._cancel = threading.Event()
+        self._go = threading.Event()
+        self._go.set()
+        self._gentle = gentle
+        self.stage = ""
+        self._last = 0.0
+        if gentle:
+            set_priority(True)
