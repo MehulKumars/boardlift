@@ -40,3 +40,6 @@ class Job:
     def cancel(self) -> None:
         self._cancel.set()
         self._go.set()
+
+    def pause(self) -> None:
+        self._go.clear()
