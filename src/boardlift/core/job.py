@@ -35,3 +35,8 @@ class Job:
         self._last = 0.0
         if gentle:
             set_priority(True)
+
+    # -- control, called from the UI thread
+    def cancel(self) -> None:
+        self._cancel.set()
+        self._go.set()
