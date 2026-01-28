@@ -46,3 +46,7 @@ class Job:
 
     def resume(self) -> None:
         self._go.set()
+
+    @property
+    def paused(self) -> bool:
+        return not self._go.is_set()
