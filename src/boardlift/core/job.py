@@ -43,3 +43,6 @@ class Job:
 
     def pause(self) -> None:
         self._go.clear()
+
+    def resume(self) -> None:
+        self._go.set()
