@@ -54,3 +54,8 @@ class Job:
     @property
     def gentle(self) -> bool:
         return self._gentle
+
+    @gentle.setter
+    def gentle(self, on: bool) -> None:
+        self._gentle = on
+        set_priority(on)
