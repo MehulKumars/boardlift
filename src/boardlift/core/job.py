@@ -50,3 +50,7 @@ class Job:
     @property
     def paused(self) -> bool:
         return not self._go.is_set()
+
+    @property
+    def gentle(self) -> bool:
+        return self._gentle
