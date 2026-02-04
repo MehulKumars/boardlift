@@ -59,3 +59,14 @@ class Job:
     def gentle(self, on: bool) -> None:
         self._gentle = on
         set_priority(on)
+
+    # -- called by the pipeline
+    def tick(self) -> None:
+        if self._cancel.is_set():
+            raise Cancelled
+        if not self._go.is_set():
+            self._go.wait()
+            if self._cancel.is_set():
+                raise Cancelled
+        if self._gentle:
+            time.sleep(0.004)
