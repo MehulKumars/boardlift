@@ -76,3 +76,11 @@ class Job:
         self.stage = stage
         self._last = 0.0
         self._report({"type": "stage", "stage": stage, "detail": detail})
+
+    def progress(self, done: float, total: float, detail: str = "") -> None:
+        self.tick()
+        now = time.monotonic()
+        if now - self._last < 0.15 and done < total:
+            return
+        self._last = now
+        self._report({"type": "progress", "stage": self.stage, "value": min(done / total, 1.0) if total else 0.0, "detail": detail})
