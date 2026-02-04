@@ -70,3 +70,9 @@ class Job:
                 raise Cancelled
         if self._gentle:
             time.sleep(0.004)
+
+    def start(self, stage: str, detail: str = "") -> None:
+        self.tick()
+        self.stage = stage
+        self._last = 0.0
+        self._report({"type": "stage", "stage": stage, "detail": detail})
