@@ -84,3 +84,6 @@ class Job:
             return
         self._last = now
         self._report({"type": "progress", "stage": self.stage, "value": min(done / total, 1.0) if total else 0.0, "detail": detail})
+
+    def emit(self, kind: str, /, **data: Any) -> None:
+        self._report({"type": kind, **data})
