@@ -92,3 +92,30 @@ class Job:
     def workers(self) -> int:
         n = os.cpu_count() or 4
         return max(1, min(2, n // 4)) if self._gentle else max(2, min(12, n - 2))
+
+    def map(self, fn: Callable[[T], R], items: Iterable[T], workers: int | None = None, label: str = "") -> list[R]:
+        """Like ThreadPoolExecutor.map, but bounded, cancellable and with progress."""
+        todo = list(items)
+        say = lambda k: f"{k} of {len(todo)} {label}" if label else ""
+        out: list[R] = [None] * len(todo)  # type: ignore[list-item]
+        if not todo:
+            return out
+        n = max(1, workers or self.workers)
+        with ThreadPoolExecutor(n) as pool:
+            live: dict[Future[R], int] = {}
+            it: Iterator[tuple[int, T]] = iter(enumerate(todo))
+            done = 0
+            try:
+                for i, x in it:
+                    live[pool.submit(fn, x)] = i
+                    if len(live) >= n * 2:
+                        done += self._drain(live, out)
+                        self.progress(done, len(todo), say(done))
+                while live:
+                    done += self._drain(live, out)
+                    self.progress(done, len(todo), say(done))
+            except BaseException:
+                for f in live:
+                    f.cancel()
+                raise
+        return out
