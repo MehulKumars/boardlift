@@ -87,3 +87,8 @@ class Job:
 
     def emit(self, kind: str, /, **data: Any) -> None:
         self._report({"type": kind, **data})
+
+    @property
+    def workers(self) -> int:
+        n = os.cpu_count() or 4
+        return max(1, min(2, n // 4)) if self._gentle else max(2, min(12, n - 2))
