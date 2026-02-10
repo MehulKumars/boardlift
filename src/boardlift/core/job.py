@@ -126,3 +126,16 @@ class Job:
         for f in ready:
             out[live.pop(f)] = f.result()
         return len(ready)
+
+
+def set_priority(low: bool) -> None:
+    """Keep the PC responsive (video calls!) while a job runs. ffmpeg inherits the class on Windows."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x4000 if low else 0x20)
+        elif low:
+            os.setpriority(os.PRIO_PROCESS, 0, 10)  # an unprivileged process can't raise it again
+    except (OSError, AttributeError):
+        pass
