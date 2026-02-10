@@ -119,3 +119,10 @@ class Job:
                     f.cancel()
                 raise
         return out
+
+    @staticmethod
+    def _drain(live: dict, out: list) -> int:
+        ready, _ = wait(live, return_when=FIRST_COMPLETED)
+        for f in ready:
+            out[live.pop(f)] = f.result()
+        return len(ready)
