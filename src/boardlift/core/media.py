@@ -89,3 +89,8 @@ def probe(path: str | Path) -> Video:
     f = re.search(r"([\d.]+) fps", s)
     ch = [{"start": float(a), "title": t.strip()} for a, t in re.findall(r"Chapter #\S+ start ([\d.]+), end [\d.]+\s+(?:Metadata:\s+title\s+: (.*))?", s)]
     return Video(str(p), w, h, dur, float(f[1]) if f else 0.0, v[1], p.stem, chapters=[c for c in ch if c["title"]])
+
+
+def is_url(s: str) -> bool:
+    u = urlparse(s.strip())
+    return u.scheme in ("http", "https") and bool(u.netloc)
