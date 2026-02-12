@@ -69,3 +69,23 @@ class Video:
 
     def json(self) -> dict:
         return asdict(self)
+
+
+def probe(path: str | Path) -> Video:
+    """Reads size and length from ffmpeg's own banner, so ffprobe isn't needed."""
+    p = Path(path)
+    if not p.is_file():
+        raise UserError(f"File not found: {p}")
+    r = subprocess.run([ffmpeg(), "-hide_banner", "-i", str(p)], capture_output=True, creationflags=NO_WINDOW)
+    s = r.stderr.decode("utf-8", "replace")
+    v = re.search(r"Stream #.*?Video: (\w+).*?, (\d{2,5})x(\d{2,5})", s)
+    if not v:
+        raise UserError("This file has no video track that can be read." if "Audio:" in s else "This doesn't look like a video file, or it is damaged.")
+    d = re.search(r"Duration: (\d+):(\d+):([\d.]+)", s)
+    dur = int(d[1]) * 3600 + int(d[2]) * 60 + float(d[3]) if d else 0.0
+    w, h = int(v[2]), int(v[3])
+    if re.search(r"rotation of -?(90|270)", s):
+        w, h = h, w
+    f = re.search(r"([\d.]+) fps", s)
+    ch = [{"start": float(a), "title": t.strip()} for a, t in re.findall(r"Chapter #\S+ start ([\d.]+), end [\d.]+\s+(?:Metadata:\s+title\s+: (.*))?", s)]
+    return Video(str(p), w, h, dur, float(f[1]) if f else 0.0, v[1], p.stem, chapters=[c for c in ch if c["title"]])
