@@ -165,3 +165,35 @@ def _explain(msg: str) -> str:
         if any(k in m for k in keys):
             return text
     return "The download failed: " + re.sub(r"^error:\s*", "", msg.strip(), flags=re.I)[:200]
+
+
+# ---------------------------------------------------------------------------------------------- reading frames
+def find_bars(video: Video) -> None:
+    """Sets `crop` if the picture sits between black bars, like a 4:3 recording in a wide video or the other way round."""
+    if video.duration <= 0:
+        return
+    W, H = video.width, video.height
+    w, h = 320, max(2, round(320 * H / W))
+
+    def look(t: float) -> np.ndarray | None:
+        r = subprocess.run([ffmpeg(), "-v", "error", "-ss", f"{t:.2f}", "-i", video.path, "-frames:v", "1", "-vf", f"scale={w}:{h}:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", "-"], capture_output=True, creationflags=NO_WINDOW)
+        return np.frombuffer(r.stdout, np.uint8).reshape(h, w) if len(r.stdout) == w * h else None
+
+    with ThreadPoolExecutor(6) as ex:
+        got = [f for f in ex.map(look, np.linspace(0.03, 0.97, 24) * video.duration) if f is not None]
+    if len(got) < 6:
+        return
+    top = np.max(got, 0)
+    edge = []
+    for line in (top, top[::-1], top.T, top.T[::-1]):
+        n = next((i for i, v in enumerate(line.max(1)) if v >= 26), len(line))
+        # a bar ends in a sharp line. On a dark board the empty border simply continues, and nothing may be cut off there
+        edge.append(n if 0 < n < 0.3 * len(line) and (line[min(n + 1, len(line) - 1)] > 45).mean() > 0.6 else 0)
+    y0, y1, x0, x1 = edge
+    if max(y0, y1) < 0.015 * h and max(x0, x1) < 0.015 * w:
+        return
+    fx, fy = W / w, H / h
+    a, b = (int((x0 + 0.5) * fx) if x0 else 0), (int((y0 + 0.5) * fy) if y0 else 0)
+    c, d = (int((w - x1 - 0.5) * fx) if x1 else W), (int((h - y1 - 0.5) * fy) if y1 else H)
+    a, b = (a + 1) // 2 * 2, (b + 1) // 2 * 2
+    video.crop = [a, b, (c - a) // 2 * 2, (d - b) // 2 * 2]
