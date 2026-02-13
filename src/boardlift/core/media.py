@@ -146,3 +146,22 @@ def download(url: str, dest: Path, job: Job) -> Video:
     v.duration = v.duration or float(info.get("duration") or 0)
     v.chapters = [{"start": float(c["start_time"]), "title": c["title"]} for c in info.get("chapters") or [] if c.get("title")]
     return v
+
+
+def _explain(msg: str) -> str:
+    m = re.sub(r"\x1b\[[0-9;]*m", "", msg).lower()
+    for keys, text in (
+        (("private video",), "This video is private."),
+        (("sign in to confirm your age", "age-restricted"), "This video is age-restricted and can't be downloaded without signing in. Download it yourself and drop the file here."),
+        (("not a bot", "confirm you"), "YouTube is asking for a sign-in from your network right now. Wait a while, or download the video yourself and drop the file here."),
+        (("members-only", "join this channel"), "This video is for channel members only."),
+        (("video unavailable", "has been removed", "not available"), "This video isn't available. It may be removed or blocked in your country."),
+        (("unsupported url",), "This site isn't supported. Download the video yourself and drop the file here."),
+        (("drm",), "This video is copy-protected (DRM) and can't be processed."),
+        (("getaddrinfo", "timed out", "connection", "network", "resolve"), "No connection to the site. Check your internet and try again."),
+        (("no space left",), "The disk is full."),
+        (("403", "forbidden"), "The site refused the download. Updating Boardlift usually fixes this, because sites change often."),
+    ):
+        if any(k in m for k in keys):
+            return text
+    return "The download failed: " + re.sub(r"^error:\s*", "", msg.strip(), flags=re.I)[:200]
