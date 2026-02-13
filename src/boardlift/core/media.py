@@ -94,3 +94,55 @@ def probe(path: str | Path) -> Video:
 def is_url(s: str) -> bool:
     u = urlparse(s.strip())
     return u.scheme in ("http", "https") and bool(u.netloc)
+
+
+def download(url: str, dest: Path, job: Job) -> Video:
+    """Gets the picture only (no sound is needed) in up to 1080p."""
+    import yt_dlp
+
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def hook(d: dict) -> None:
+        job.tick()
+        if d["status"] == "downloading":
+            got, total = d.get("downloaded_bytes") or 0, d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+            fi, fn = d.get("fragment_index"), d.get("fragment_count")
+            mb = f"{got / 1e6:,.0f} MB" + (f" of {total / 1e6:,.0f} MB" if total else "")
+            job.progress(fi if fn else got, fn or total or 1, mb)
+
+    class Quiet:
+        def debug(self, m): ...
+        def info(self, m): ...
+        def warning(self, m): ...
+        def error(self, m): ...
+
+    # Plain downloads are throttled per 10 MB block on YouTube. The segmented stream loads in parallel and is
+    # about ten times faster. H.264 decodes fastest everywhere.
+    fmt = "/".join(["bv*[height<=1080][vcodec^=avc1][protocol^=m3u8]", "bv*[height<=1080][vcodec^=avc1]", "bv*[height<=1080]", "b[height<=1080]", "bv*", "b"])
+    opts = {"format": fmt, "outtmpl": str(dest / "video.%(ext)s"), "concurrent_fragment_downloads": 4 if job.gentle else 12, "progress_hooks": [hook], "logger": Quiet(),
+            "noplaylist": True, "quiet": True, "no_warnings": True, "noprogress": True, "retries": 10, "fragment_retries": 10, "ffmpeg_location": ffmpeg(), "overwrites": True}
+    try:
+        with yt_dlp.YoutubeDL(opts) as y:
+            info = y.extract_info(url, download=False)
+            if info.get("_type") == "playlist":
+                info = next((e for e in info.get("entries") or [] if e), None) or {}
+            if info.get("is_live"):
+                raise UserError("This is a live stream. Try again when it has ended.")
+            if not info.get("formats") and not info.get("url"):
+                raise UserError("No video was found at this link.")
+            job.emit("meta", title=info.get("title") or "", duration=info.get("duration") or 0)
+            y.process_ie_result(info, download=True)
+    except (Cancelled, UserError):
+        raise
+    except Exception as e:
+        if isinstance(e.__cause__, Cancelled) or isinstance(e.__context__, Cancelled):
+            raise Cancelled from None
+        raise UserError(_explain(str(e))) from e
+    files = sorted((f for f in dest.glob("video.*") if f.suffix.lower() not in (".part", ".ytdl")), key=lambda f: -f.stat().st_size)
+    if not files:
+        raise UserError("The download finished without a file. Please try again.")
+    v = probe(files[0])
+    v.title, v.channel, v.url, v.video_id = info.get("title") or v.title, info.get("channel") or info.get("uploader") or "", info.get("webpage_url") or url, info.get("id") or ""
+    v.duration = v.duration or float(info.get("duration") or 0)
+    v.chapters = [{"start": float(c["start_time"]), "title": c["title"]} for c in info.get("chapters") or [] if c.get("title")]
+    return v
