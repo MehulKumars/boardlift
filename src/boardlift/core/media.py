@@ -266,3 +266,15 @@ def sample(video: Video, step: float, job: Job) -> Iterator[tuple[float, np.ndar
         i += 1
     if i == 0:
         raise UserError("No pictures could be read from this video. The file may be damaged.")
+
+
+def keyframe_gap(video: Video, job: Job) -> float:
+    """Median seconds between keyframes, measured on a short stretch in the middle. 0 if unknown."""
+    start = max(0.0, min(video.duration * 0.4, video.duration - 90))
+    r = subprocess.run([ffmpeg(), "-hide_banner", "-nostats", "-ss", f"{start:.1f}", "-skip_frame", "nokey", "-i", video.path, "-t", "80", "-an", "-vf", "scale=32:18,showinfo", "-fps_mode", "passthrough", "-f", "null", "-"],
+                       capture_output=True, creationflags=NO_WINDOW)
+    job.tick()
+    t = [float(x) for x in re.findall(r"pts_time:\s*(-?[\d.]+)", r.stderr.decode("utf-8", "replace"))]
+    if len(t) < 2:
+        return 0.0 if video.duration > 20 else 1.0 if len(t) == 1 and video.duration < 3 else 0.0
+    return float(np.median(np.diff(t)))
