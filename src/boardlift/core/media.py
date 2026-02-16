@@ -232,3 +232,37 @@ def _pump(cmd: list[str], size: int, job: Job, on_err: Callable[[str], None] | N
             p.kill()
         with contextlib.suppress(Exception):
             p.stdout.close()  # type: ignore[union-attr]
+
+
+def sample(video: Video, step: float, job: Job) -> Iterator[tuple[float, np.ndarray]]:
+    """Yields (time, YUV420 frame) about every `step` seconds.
+
+    Decoding keyframes alone is 50 times faster than decoding everything, and lecture videos have one every
+    2 to 5 seconds. Files with rare keyframes fall back to a full decode.
+    """
+    gap = keyframe_gap(video, job)
+    w, h = video.size
+    size = w * h * 3 // 2
+    fast = 0 < gap <= max(7.0, step * 1.6)
+    ts: list[float] = []
+
+    def err(line: str) -> None:
+        m = re.search(r"pts_time:\s*(-?[\d.]+)", line)
+        if m:
+            ts.append(float(m[1]))
+
+    pick = f"select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,{step * 0.8:.3f})'," if not fast or gap < step * 0.8 else ""
+    cmd = [ffmpeg(), "-hide_banner", "-nostats", *(["-skip_frame", "nokey"] if fast else []), "-i", video.path, "-an", "-sn", "-dn",
+           "-vf", f"{pick}{video.scale},format=yuv420p,showinfo", "-fps_mode", "passthrough", "-f", "rawvideo", "-"]
+    i = 0
+    for b in _pump(cmd, size, job, err):
+        # showinfo prints before the frame leaves the pipe; wait a moment if its line is still on the way
+        for _ in range(200):
+            if len(ts) > i:
+                break
+            threading.Event().wait(0.005)
+        t = ts[i] if len(ts) > i else (ts[-1] + step if ts else 0.0)
+        yield t, np.frombuffer(b, np.uint8).reshape(h * 3 // 2, w)
+        i += 1
+    if i == 0:
+        raise UserError("No pictures could be read from this video. The file may be damaged.")
