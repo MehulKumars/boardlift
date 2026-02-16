@@ -197,3 +197,38 @@ def find_bars(video: Video) -> None:
     c, d = (int((w - x1 - 0.5) * fx) if x1 else W), (int((h - y1 - 0.5) * fy) if y1 else H)
     a, b = (a + 1) // 2 * 2, (b + 1) // 2 * 2
     video.crop = [a, b, (c - a) // 2 * 2, (d - b) // 2 * 2]
+
+
+def _pump(cmd: list[str], size: int, job: Job, on_err: Callable[[str], None] | None = None) -> Iterator[bytes]:
+    """Runs ffmpeg and yields fixed-size chunks of raw video. Always cleans the process up."""
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=max(size * 2, 1 << 20), creationflags=NO_WINDOW)
+    tail: list[str] = []
+
+    def drain() -> None:
+        assert p.stderr
+        for raw in p.stderr:
+            line = raw.decode("utf-8", "replace")
+            if on_err:
+                on_err(line)
+            tail.append(line)
+            del tail[:-8]
+
+    t = threading.Thread(target=drain, daemon=True)
+    t.start()
+    try:
+        assert p.stdout
+        while True:
+            b = p.stdout.read(size)
+            if len(b) < size:
+                break
+            yield b
+            job.tick()
+        p.wait()
+        t.join(2)
+        if p.returncode:
+            raise OSError("".join(tail).strip() or f"ffmpeg stopped with code {p.returncode}")
+    finally:
+        if p.poll() is None:
+            p.kill()
+        with contextlib.suppress(Exception):
+            p.stdout.close()  # type: ignore[union-attr]
