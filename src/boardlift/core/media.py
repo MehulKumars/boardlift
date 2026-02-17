@@ -297,3 +297,14 @@ def window(video: Video, start: float, end: float, fps: float, job: Job, crop: t
             yield np.frombuffer(b, np.uint8).reshape(ch * 3 // 2, cw)
     except OSError:
         return
+
+
+def still(video: Video, t: float) -> np.ndarray | None:
+    """One full frame at time `t`."""
+    w, h = video.size
+    for back in (0.0, 0.5, 2.0):
+        r = subprocess.run([ffmpeg(), "-v", "error", "-ss", f"{max(0, t - back):.3f}", "-i", video.path, "-frames:v", "1", "-vf", video.scale, "-pix_fmt", "bgr24", "-f", "rawvideo", "-"],
+                           capture_output=True, creationflags=NO_WINDOW)
+        if len(r.stdout) == w * h * 3:
+            return np.frombuffer(r.stdout, np.uint8).reshape(h, w, 3)
+    return None
