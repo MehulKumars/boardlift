@@ -16,3 +16,21 @@ SMALL_W = 480
 KEEP = 10  # full-size frames kept per run
 
 
+@dataclass
+class Run:
+    id: int
+    s: int
+    e: int
+    t0: float
+    t1: float
+    layout: int = -1
+    frames: list[int] = field(default_factory=list)
+    steady: bool = True  # False: caught in the middle of a scroll or an animation
+
+    @property
+    def n(self) -> int:
+        return self.e - self.s + 1
+
+    @property
+    def seconds(self) -> float:
+        return self.t1 - self.t0
