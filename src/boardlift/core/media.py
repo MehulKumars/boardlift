@@ -308,3 +308,7 @@ def still(video: Video, t: float) -> np.ndarray | None:
         if len(r.stdout) == w * h * 3:
             return np.frombuffer(r.stdout, np.uint8).reshape(h, w, 3)
     return None
+
+
+def bgr(yuv: np.ndarray) -> np.ndarray:
+    return cv2.cvtColor(yuv, cv2.COLOR_YUV2BGR_I420)
