@@ -34,3 +34,24 @@ class Run:
     @property
     def seconds(self) -> float:
         return self.t1 - self.t0
+
+
+@dataclass
+class Layout:
+    """A stretch of video in which the presenter stays in roughly the same area."""
+
+    s: int
+    e: int
+    zone: np.ndarray  # bool, small size; True where the presenter (or another moving overlay) lives
+    overlay: np.ndarray | None = None  # bool, full size; static parts drawn over the slides (webcam room, toolbar)
+    cam: tuple[int, int, int, int] | None = None  # a webcam picture, in small-size pixels
+
+    def box(self, shape: tuple[int, int], grow: float = 0.06) -> tuple[int, int, int, int] | None:
+        """Zone as (x0, y0, x1, y1) in full-size pixels, grown a little."""
+        ys, xs = np.where(self.zone)
+        if len(xs) == 0:
+            return None
+        h, w = shape
+        fx, fy = w / self.zone.shape[1], h / self.zone.shape[0]
+        gx, gy = grow * w, grow * h
+        return max(0, int(xs.min() * fx - gx)), max(0, int(ys.min() * fy - gy)), min(w, int((xs.max() + 1) * fx + gx)), min(h, int((ys.max() + 1) * fy + gy))
