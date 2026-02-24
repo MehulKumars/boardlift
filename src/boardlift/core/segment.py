@@ -71,3 +71,32 @@ class Samples:
         if im is None:
             raise FileNotFoundError(self.path(i))
         return im
+
+
+def ingest(video: Video, step: float, out: Path, job: Job) -> Samples:
+    """One pass over the file: a small grey copy of every sampled frame in memory, the full frame on disk."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    out.mkdir(parents=True, exist_ok=True)
+    w, h = video.size
+    sw, sh = SMALL_W, max(2, round(SMALL_W * h / w))
+    ts: list[float] = []
+    small: list[np.ndarray] = []
+    last: np.ndarray | None = None
+    with ThreadPoolExecutor(max(2, job.workers // 2)) as pool:
+        waiting = []
+        for t, yuv in sample(video, step, job):
+            i = len(ts)
+            g = cv2.resize(yuv[:h], (sw, sh), interpolation=cv2.INTER_AREA)
+            ts.append(t)
+            small.append(g)
+            # an unchanged picture needs no second copy on disk
+            if last is None or (cv2.absdiff(g, last) > 14).mean() > 0.0004:
+                waiting.append(pool.submit(_save, out / f"{i:06d}.jpg", yuv.copy()))
+                last = g
+            if len(waiting) > 48:
+                waiting.pop(0).result()
+            job.progress(t, video.duration, f"{clock(t)} of {clock(video.duration)}")
+        for f in waiting:
+            f.result()
+    return Samples(np.array(ts), np.stack(small), out)
