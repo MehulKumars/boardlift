@@ -55,3 +55,19 @@ class Layout:
         fx, fy = w / self.zone.shape[1], h / self.zone.shape[0]
         gx, gy = grow * w, grow * h
         return max(0, int(xs.min() * fx - gx)), max(0, int(ys.min() * fy - gy)), min(w, int((xs.max() + 1) * fx + gx)), min(h, int((ys.max() + 1) * fy + gy))
+
+
+@dataclass
+class Samples:
+    ts: np.ndarray
+    small: np.ndarray  # uint8 [n, h, w]
+    dir: Path
+
+    def path(self, i: int) -> Path:
+        return self.dir / f"{i:06d}.jpg"
+
+    def load(self, i: int) -> np.ndarray:
+        im = cv2.imread(str(self.path(i)))
+        if im is None:
+            raise FileNotFoundError(self.path(i))
+        return im
