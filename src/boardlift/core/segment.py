@@ -107,3 +107,8 @@ def _save(p: Path, yuv: np.ndarray) -> None:
     if not ok:
         raise OSError(f"could not encode {p.name}")
     p.write_bytes(b.tobytes())
+
+
+def clock(t: float) -> str:
+    t = int(t)
+    return f"{t // 3600}:{t // 60 % 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
