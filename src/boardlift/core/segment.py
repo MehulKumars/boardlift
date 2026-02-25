@@ -100,3 +100,10 @@ def ingest(video: Video, step: float, out: Path, job: Job) -> Samples:
         for f in waiting:
             f.result()
     return Samples(np.array(ts), np.stack(small), out)
+
+
+def _save(p: Path, yuv: np.ndarray) -> None:
+    ok, b = cv2.imencode(".jpg", bgr(yuv), [cv2.IMWRITE_JPEG_QUALITY, 93])
+    if not ok:
+        raise OSError(f"could not encode {p.name}")
+    p.write_bytes(b.tobytes())
