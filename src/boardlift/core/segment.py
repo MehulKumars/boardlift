@@ -112,3 +112,36 @@ def _save(p: Path, yuv: np.ndarray) -> None:
 def clock(t: float) -> str:
     t = int(t)
     return f"{t // 3600}:{t // 60 % 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
+
+
+def find_layouts(sm: np.ndarray, job: Job, span: int = 72) -> list[Layout]:
+    """Where does the presenter sit? They move in most samples; writing touches a place once or twice."""
+    n, h, w = sm.shape
+    blank = np.zeros((h, w), bool)
+    if n < 6:
+        return [Layout(0, n - 1, blank)]
+    span = min(span, max(6, n - 1))
+    step = max(1, span // 2)
+    parts: list[Layout] = []
+    for a in range(0, max(1, n - span), step):
+        job.tick()
+        b = min(n, a + span + 1)
+        parts.append(Layout(a, b - 1, _zone(sm[a:b])))
+    # every sample belongs to the window centred closest to it; neighbours with the same zone are joined
+    out: list[Layout] = []
+    for k, p in enumerate(parts):
+        s = 0 if k == 0 else (p.s + parts[k - 1].e) // 2 + 1
+        e = n - 1 if k == len(parts) - 1 else (parts[k + 1].s + p.e) // 2
+        if e < s:
+            continue
+        if out and _iou(out[-1].zone, p.zone) > 0.45:
+            out[-1].zone = out[-1].zone | p.zone
+            out[-1].e = e
+        else:
+            out.append(Layout(s, e, p.zone.copy()))
+    # a calm stretch doesn't mean the presenter left; looking for them where they were costs little
+    for i, p in enumerate(out):
+        if not p.zone.any():
+            near = [out[k].zone for k in (i - 1, i + 1) if 0 <= k < len(out)]
+            p.zone = np.logical_or.reduce([p.zone, *near])
+    return out
