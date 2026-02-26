@@ -145,3 +145,15 @@ def find_layouts(sm: np.ndarray, job: Job, span: int = 72) -> list[Layout]:
             near = [out[k].zone for k in (i - 1, i + 1) if 0 <= k < len(out)]
             p.zone = np.logical_or.reduce([p.zone, *near])
     return out
+
+
+def _zone(sm: np.ndarray) -> np.ndarray:
+    _, h, w = sm.shape
+    if len(sm) < 6:
+        return np.zeros((h, w), bool)
+    d = cv2_absdiff(sm[:-1], sm[1:]) > 22
+    share = d.reshape(len(d), -1).mean(1)
+    calm = (share < 0.3) & (share > 0)  # ignore slide changes
+    if calm.sum() < 5:
+        return np.zeros((h, w), bool)
+    return _solid(cv2.blur(d[calm].mean(0).astype(np.float32), (7, 7)), h, w)
