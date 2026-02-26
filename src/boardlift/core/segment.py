@@ -204,3 +204,32 @@ def find_cams(sm: np.ndarray, job: Job, span: int = 48) -> list[Cam]:
             elif e - s > out[twin][1] - out[twin][0]:
                 out[twin] = (s, e, box)
     return sorted(out)
+
+
+def _still_boxes(st: np.ndarray) -> list[tuple[int, int, int, int]]:
+    _, h, w = st.shape
+    med = np.median(st, 0)
+    spread = np.abs(st - med)
+    same = (spread < 18).mean(0) >= 0.7
+    paper = np.median(st[:, ::3, ::3])
+    other = same & (np.abs(med - paper) > 14)
+    bars = np.zeros((h, w), bool)  # a toolbar along the edge often touches the picture
+    for rows in (range(h // 7), range(h - 1, h - h // 7, -1)):
+        full = [r for r in rows if other[r].mean() > 0.7]
+        for r in rows if full else ():
+            bars[r] = True
+            if r == full[-1]:
+                break
+    m = cv2.morphologyEx((other & ~bars).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((13, 13), np.uint8))
+    m[bars] = 0
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
+    out = []
+    for x, y, bw, bh, a in cv2.connectedComponentsWithStats(m)[2][1:]:
+        corner = (x < 0.12 * w or x + bw > 0.88 * w) and (y < 0.16 * h or y + bh > 0.84 * h)
+        if not corner or not 0.006 * w * h < bw * bh < 0.16 * w * h or not 0.4 < bw / bh < 2.8 or a < 0.5 * bw * bh:
+            continue
+        # a picture has four straight sides; a cut-out person leaves the slide visible around head and shoulders
+        sides = [m[y + 2 : y + 5, x : x + bw], m[y + bh - 5 : y + bh - 2, x : x + bw], m[y : y + bh, x + 2 : x + 5], m[y : y + bh, x + bw - 5 : x + bw - 2]]
+        if sum(q.size > 0 and q.mean() > 0.75 for q in sides) >= 3:
+            out.append((max(0, int(x) - 2), max(0, int(y) - 2), min(w, int(x + bw) + 2), min(h, int(y + bh) + 2)))
+    return out
