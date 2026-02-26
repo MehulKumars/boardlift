@@ -157,3 +157,50 @@ def _zone(sm: np.ndarray) -> np.ndarray:
     if calm.sum() < 5:
         return np.zeros((h, w), bool)
     return _solid(cv2.blur(d[calm].mean(0).astype(np.float32), (7, 7)), h, w)
+
+
+Cam = tuple[int, int, tuple[int, int, int, int]]  # first sample, last sample, box
+
+
+def find_cams(sm: np.ndarray, job: Job, span: int = 48) -> list[Cam]:
+    """Webcam pictures: small rectangles in a corner that stay the same while the slides change, with something moving inside.
+
+    Only candidates. Whether the thing that moves is a person has to be checked on full-size frames.
+    """
+    n = len(sm)
+    out: list[Cam] = []
+    for a in range(0, max(1, n - span // 2), span // 2):
+        job.tick()
+        st = sm[a : a + span]
+        pick = [0]
+        for i in range(1, len(st)):  # only moments that show something else prove anything
+            if (cv2.absdiff(st[i], st[pick[-1]]) > 22).mean() > 0.04:
+                pick.append(i)
+        if len(pick) < 4:
+            continue
+        for box in _still_boxes(st[[pick[int(k)] for k in np.linspace(0, len(pick) - 1, min(16, len(pick)))]]):
+            x0, y0, x1, y1 = box
+            part = st[:, y0:y1, x0:x1].astype(np.int16)
+            mid = np.median(part, 0)
+            off = np.abs(part - mid)
+            calm = np.median(off, 0) < 7  # the wall, not the person
+            if not calm.mean() > 0.15 or (off > 22).mean() < 0.02:
+                continue
+
+            def there(i: int, r: tuple = (slice(y0, y1), slice(x0, x1)), m: np.ndarray = mid[calm], c: np.ndarray = calm) -> bool:
+                return 0 <= i < n and bool((np.abs(sm[i][r][c] - m) < 24).mean() > 0.7)
+
+            ok = [a + i for i in range(len(st)) if there(a + i)]
+            if len(ok) < 6:
+                continue
+            s, e = ok[0], ok[-1]
+            while there(s - 1) or there(s - 2):
+                s -= 1 if there(s - 1) else 2
+            while there(e + 1) or there(e + 2):
+                e += 1 if there(e + 1) else 2
+            twin = next((k for k, c in enumerate(out) if s <= c[1] and c[0] <= e), None)
+            if twin is None:
+                out.append((s, e, box))
+            elif e - s > out[twin][1] - out[twin][0]:
+                out[twin] = (s, e, box)
+    return sorted(out)
