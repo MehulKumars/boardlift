@@ -233,3 +233,9 @@ def _still_boxes(st: np.ndarray) -> list[tuple[int, int, int, int]]:
         if sum(q.size > 0 and q.mean() > 0.75 for q in sides) >= 3:
             out.append((max(0, int(x) - 2), max(0, int(y) - 2), min(w, int(x + bw) + 2), min(h, int(y + bh) + 2)))
     return out
+
+
+def _box_iou(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:
+    w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    both = max(0, w) * max(0, h)
+    return both / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - both)
