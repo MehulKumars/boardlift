@@ -265,3 +265,7 @@ def with_cams(parts: list[Layout], cams: list[Cam], sm: np.ndarray) -> list[Layo
             own = (a, b - 1) == (old.s, old.e) or b - a < 24
             out.append(Layout(a, b - 1, old.zone.copy() if own else _zone(sm[a:b])))
     return out
+
+
+def cv2_absdiff(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    return cv2.absdiff(a.reshape(len(a), -1), b.reshape(len(b), -1)).reshape(a.shape)
