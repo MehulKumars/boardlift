@@ -239,3 +239,29 @@ def _box_iou(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> floa
     w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
     both = max(0, w) * max(0, h)
     return both / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - both)
+
+
+def with_cams(parts: list[Layout], cams: list[Cam], sm: np.ndarray) -> list[Layout]:
+    """Gives every webcam picture its own stretch, and works out the neighbours without those samples."""
+    if not cams:
+        return parts
+    n = len(sm)
+    who = np.full(n, -1)
+    for i, (s, e, _) in enumerate(cams):
+        who[s : e + 1] = i
+    lay = np.zeros(n, int)
+    for i, p in enumerate(parts):
+        lay[p.s : p.e + 1] = i
+    cuts = [0, *(int(i) + 1 for i in np.where((np.diff(who) != 0) | ((np.diff(lay) != 0) & (who[:-1] < 0)))[0]), n]
+    out: list[Layout] = []
+    for a, b in itertools.pairwise(cuts):
+        old = parts[lay[a]]
+        if who[a] >= 0:
+            x0, y0, x1, y1 = box = cams[who[a]][2]
+            z = np.zeros(sm.shape[1:], bool)
+            z[y0:y1, x0:x1] = True
+            out.append(Layout(a, b - 1, z, cam=box))
+        else:
+            own = (a, b - 1) == (old.s, old.e) or b - a < 24
+            out.append(Layout(a, b - 1, old.zone.copy() if own else _zone(sm[a:b])))
+    return out
