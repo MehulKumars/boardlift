@@ -269,3 +269,8 @@ def with_cams(parts: list[Layout], cams: list[Cam], sm: np.ndarray) -> list[Layo
 
 def cv2_absdiff(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return cv2.absdiff(a.reshape(len(a), -1), b.reshape(len(b), -1)).reshape(a.shape)
+
+
+def _iou(a: np.ndarray, b: np.ndarray) -> float:
+    u = (a | b).sum()
+    return 1.0 if u == 0 else float((a & b).sum() / u)
