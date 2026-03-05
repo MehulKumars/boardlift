@@ -274,3 +274,33 @@ def cv2_absdiff(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 def _iou(a: np.ndarray, b: np.ndarray) -> float:
     u = (a | b).sum()
     return 1.0 if u == 0 else float((a & b).sum() / u)
+
+
+def _solid(act: np.ndarray, h: int, w: int) -> np.ndarray:
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(3, w // 20) | 1,) * 2)
+    c = cv2.morphologyEx((act > 0.16).astype(np.uint8), cv2.MORPH_CLOSE, k)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(c)
+    out = np.zeros((h, w), np.uint8)
+    found: dict[int, float] = {}
+    for i in range(1, n):
+        x, y, bw, bh, a = st[i]
+        lively = float(np.percentile(act[lab == i], 90))
+        if a < 0.004 * h * w or lively < 0.28:
+            continue
+        # someone in front of the board comes in from below or from the side, a webcam picture sits in a corner,
+        # and a floating camera bubble is compact and never still
+        rim = x <= 2 or x + bw >= w - 2 or y + bh >= h - 2
+        corner = (x < 0.08 * w or x + bw > 0.92 * w) and (y < 0.1 * h or y + bh > 0.9 * h)
+        if rim or corner or (a > 0.55 * bw * bh and act[lab == i].mean() > 0.34):
+            found[i] = lively
+    for i, v in found.items():  # people never stop moving; a busy corner of the board does
+        if v > 0.7 * max(found.values()):
+            out[lab == i] = 1
+    if out.any():  # where they lean over now and then, up to about a body's width away
+        near = cv2.dilate(out, np.ones((max(3, h // 5), max(3, w // 3)), np.uint8)) > 0
+        wide = cv2.morphologyEx((((act > 0.07) & near) | (out > 0)).astype(np.uint8), cv2.MORPH_CLOSE, k)
+        n, lab = cv2.connectedComponents(wide)
+        out = np.isin(lab, np.unique(lab[(out > 0) & (lab > 0)])).astype(np.uint8)
+    ct, _ = cv2.findContours(out, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    cv2.drawContours(out, ct, -1, 1, -1)
+    return out.astype(bool)
