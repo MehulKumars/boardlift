@@ -304,3 +304,16 @@ def _solid(act: np.ndarray, h: int, w: int) -> np.ndarray:
     ct, _ = cv2.findContours(out, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     cv2.drawContours(out, ct, -1, 1, -1)
     return out.astype(bool)
+
+
+def _moved(a: np.ndarray, b: np.ndarray, free: np.ndarray, gy: int = 9, gx: int = 16) -> bool:
+    """True when the board itself changed between two small grey frames, not just the presenter or a pen stroke."""
+    d = (cv2.absdiff(a, b) > 36) & free
+    share = d.sum() / max(1, free.sum())
+    if share < 0.003:
+        return False
+    if share > 0.02:
+        return True
+    hit = _cells(d, gy, gx) > 0.01
+    content = (_cells((_edge(a) | _edge(b)) & free, gy, gx) > 0.004) | hit
+    return bool(hit.sum() / max(4, content.sum()) > 0.45)
