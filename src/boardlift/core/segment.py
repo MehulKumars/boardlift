@@ -317,3 +317,67 @@ def _moved(a: np.ndarray, b: np.ndarray, free: np.ndarray, gy: int = 9, gx: int 
     hit = _cells(d, gy, gx) > 0.01
     content = (_cells((_edge(a) | _edge(b)) & free, gy, gx) > 0.004) | hit
     return bool(hit.sum() / max(4, content.sum()) > 0.45)
+
+
+def refine(video: Video, runs: list[Run], s: Samples, layouts: list[Layout], job: Job) -> list[Run]:
+    """Looks closely at every change of slide.
+
+    Samples are seconds apart. Without this, anything written just before the teacher moves on is lost, and a slide
+    shown between two samples is never seen at all.
+    """
+    _W, H = video.size
+    sh, sw = s.small.shape[1:]
+    extra = [1_000_000]
+    grow = np.ones((max(3, sh // 22),) * 2, np.uint8)
+
+    def look(k: int) -> tuple[int, list[tuple[float, float, np.ndarray]]]:
+        a, b = runs[k], runs[k + 1]
+        t0, t1 = float(s.ts[a.e]), float(s.ts[b.s])
+        free = cv2.dilate((layouts[a.layout].zone | layouts[b.layout].zone).astype(np.uint8), grow) == 0
+        fps = min(4.0, 48 / max(0.2, t1 - t0))
+        big = list(window(video, t0, t1 + 0.5 / fps, fps, job))
+        if len(big) < 3:
+            return k, []
+        small = [cv2.resize(f[:H], (sw, sh), interpolation=cv2.INTER_AREA) for f in big]
+        parts: list[list[int]] = [[0]]
+        for i in range(1, len(small)):
+            if _moved(small[i - 1], small[i], free) or _moved(small[parts[-1][0]], small[i], free):
+                parts.append([i])
+            else:
+                parts[-1].append(i)
+        # copies, so the other frames of this stretch can be freed
+        return k, [(t0 + p[0] / fps, t0 + (p[-1] + 1) / fps, big[p[-1]].copy()) for p in parts if p[0] == 0 or p[-1] == len(big) - 1 or len(p) / fps >= 0.7]
+
+    found = job.map(look, range(len(runs) - 1), workers=min(8, job.workers), label="slide changes")
+
+    def keep(yuv: np.ndarray) -> int:
+        extra[0] += 1
+        _save(s.path(extra[0]), yuv)
+        return extra[0]
+
+    calm = [r.n >= 2 for r in runs]
+    between: dict[int, list[Run]] = {}
+    for k, parts in found:
+        if not parts:
+            continue
+        a, b = runs[k], runs[k + 1]
+        first, last = parts[0], parts[-1]
+        if len(parts) == 1:  # a slow fade; nothing to gain
+            calm[k] = calm[k + 1] = True
+            continue
+        a.t1, b.t0 = first[1], last[0]
+        if first[1] - first[0] >= 0.5:
+            calm[k] = True
+            a.frames.append(keep(first[2]))  # the board as it was right before the change
+        if last[1] - last[0] >= 0.5:
+            calm[k + 1] = True
+        mid = [p for p in parts[1:-1] if p[1] - p[0] >= 0.75]
+        between[k] = [Run(-1, a.e, a.e, p[0], p[1], a.layout, [keep(p[2])]) for p in mid]
+    out: list[Run] = []
+    for k, r in enumerate(runs):
+        r.steady = calm[k]
+        out.append(r)
+        out.extend(between.get(k, []))
+    for i, r in enumerate(out):
+        r.id = i
+    return out
