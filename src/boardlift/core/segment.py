@@ -408,3 +408,16 @@ def find_runs(s: Samples, layouts: list[Layout], step: float, job: Job) -> list[
         if int(p.stem) not in used:
             p.unlink(missing_ok=True)
     return runs
+
+
+def _pick_frames(r: Run, s: Samples) -> None:
+    """Evenly spaced frames that exist on disk, always including the last state of the board."""
+    have = [i for i in range(r.s, r.e + 1) if s.path(i).exists()]
+    if not have:  # identical to the frame before the run started
+        k = r.s
+        while k > 0 and not s.path(k).exists():
+            k -= 1
+        have = [k]
+    if len(have) > KEEP:
+        have = [have[round(x)] for x in np.linspace(0, len(have) - 1, KEEP)]
+    r.frames = sorted(set(have))
