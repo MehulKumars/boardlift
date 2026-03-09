@@ -381,3 +381,30 @@ def refine(video: Video, runs: list[Run], s: Samples, layouts: list[Layout], job
     for i, r in enumerate(out):
         r.id = i
     return out
+
+
+def find_runs(s: Samples, layouts: list[Layout], step: float, job: Job) -> list[Run]:
+    """Cuts wherever the board itself moves: next slide, scroll, zoom."""
+    sm, n = s.small, len(s.ts)
+    h, _w = sm.shape[1:]
+    breaks: list[int] = []
+    lay = np.zeros(n, int)
+    for i, p in enumerate(layouts):
+        lay[p.s : p.e + 1] = i
+    free = [cv2.dilate(p.zone.astype(np.uint8), np.ones((max(3, h // 22),) * 2, np.uint8)) == 0 for p in layouts]
+    for i in range(n - 1):
+        if i % 64 == 0:
+            job.progress(i, n)
+        a, b = layouts[lay[i]], layouts[lay[i + 1]]
+        if a.cam != b.cam or _moved(sm[i], sm[i + 1], free[lay[i]] & free[lay[i + 1]]):
+            breaks.append(i)
+    starts, ends = [0, *[b + 1 for b in breaks]], [*breaks, n - 1]
+    end = float(s.ts[-1]) + step
+    runs = [Run(k, a, b, float(s.ts[a]), float(s.ts[b + 1]) if b + 1 < n else end, int(lay[(a + b) // 2])) for k, (a, b) in enumerate(zip(starts, ends, strict=True))]
+    for r in runs:
+        _pick_frames(r, s)
+    used = {i for r in runs for i in r.frames}
+    for p in s.dir.glob("*.jpg"):
+        if int(p.stem) not in used:
+            p.unlink(missing_ok=True)
+    return runs
