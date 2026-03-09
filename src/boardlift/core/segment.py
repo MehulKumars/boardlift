@@ -421,3 +421,7 @@ def _pick_frames(r: Run, s: Samples) -> None:
     if len(have) > KEEP:
         have = [have[round(x)] for x in np.linspace(0, len(have) - 1, KEEP)]
     r.frames = sorted(set(have))
+
+
+def _edge(g: np.ndarray) -> np.ndarray:
+    return cv2.absdiff(g, cv2.blur(g, (5, 5))) > 10
