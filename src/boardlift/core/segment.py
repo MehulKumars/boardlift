@@ -425,3 +425,7 @@ def _pick_frames(r: Run, s: Samples) -> None:
 
 def _edge(g: np.ndarray) -> np.ndarray:
     return cv2.absdiff(g, cv2.blur(g, (5, 5))) > 10
+
+
+def _cells(m: np.ndarray, gy: int, gx: int) -> np.ndarray:
+    return cv2.resize(m.astype(np.float32), (gx, gy), interpolation=cv2.INTER_AREA)
