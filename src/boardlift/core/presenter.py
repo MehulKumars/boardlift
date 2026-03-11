@@ -18,3 +18,8 @@ MODEL_SHA = "01eb6a29a5c4d8edb30b56adad9bb3a2a0535338e480724a213e0acfd2d1c73c"
 MODEL_MB = 176
 
 
+def cache_dir() -> Path:
+    base = os.environ.get("BOARDLIFT_CACHE") or (os.path.join(os.environ["LOCALAPPDATA"], "Boardlift") if os.environ.get("LOCALAPPDATA") else os.path.expanduser("~/.cache/boardlift"))
+    p = Path(base)
+    p.mkdir(parents=True, exist_ok=True)
+    return p
