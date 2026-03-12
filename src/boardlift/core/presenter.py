@@ -27,3 +27,7 @@ def cache_dir() -> Path:
 
 def model_path() -> Path:
     return cache_dir() / "u2net_human_seg.onnx"
+
+
+def model_ready() -> bool:
+    return model_path().is_file()
