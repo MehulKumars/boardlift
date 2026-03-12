@@ -23,3 +23,7 @@ def cache_dir() -> Path:
     p = Path(base)
     p.mkdir(parents=True, exist_ok=True)
     return p
+
+
+def model_path() -> Path:
+    return cache_dir() / "u2net_human_seg.onnx"
