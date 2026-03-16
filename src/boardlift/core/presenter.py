@@ -57,3 +57,25 @@ def fetch_model(job: Job) -> Path:
         raise UserError("The presenter model arrived damaged. Please try again.")
     tmp.replace(p)
     return p
+
+
+class Masker:
+    """True where a person (or their chair) hides the board."""
+
+    def __init__(self, threads: int = 4):
+        import onnxruntime as ort
+
+        o = ort.SessionOptions()
+        o.intra_op_num_threads = threads
+        o.log_severity_level = 3
+        have = ort.get_available_providers()
+        want = [p for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "CoreMLExecutionProvider") if p in have]
+        path = str(model_path())
+        try:
+            self.net = ort.InferenceSession(path, o, providers=[*want, "CPUExecutionProvider"])
+            self.net.run(None, {self.net.get_inputs()[0].name: np.zeros((1, 3, 320, 320), np.float32)})
+        except Exception:  # a GPU that looks usable but isn't: the CPU always works
+            self.net = ort.InferenceSession(path, o, providers=["CPUExecutionProvider"])
+        self.name = self.net.get_inputs()[0].name
+        self.gpu = self.net.get_providers()[0] != "CPUExecutionProvider"
+        self.lock = threading.Lock()  # DirectML crashes when two threads share a session
