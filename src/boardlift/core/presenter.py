@@ -31,3 +31,29 @@ def model_path() -> Path:
 
 def model_ready() -> bool:
     return model_path().is_file()
+
+
+def fetch_model(job: Job) -> Path:
+    """One-time download (176 MB), checked against a known hash before it is ever loaded."""
+    p = model_path()
+    if p.is_file():
+        return p
+    tmp = p.with_suffix(".part")
+    sha = hashlib.sha256()
+    try:
+        req = urllib.request.Request(MODEL_URL, headers={"User-Agent": "boardlift"})
+        with urllib.request.urlopen(req, timeout=30) as r, open(tmp, "wb") as f:
+            total, got = int(r.headers.get("Content-Length") or MODEL_MB * 1_000_000), 0
+            while b := r.read(1 << 18):
+                f.write(b)
+                sha.update(b)
+                got += len(b)
+                job.progress(got, total, f"{got / 1e6:.0f} of {total / 1e6:.0f} MB")
+    except OSError as e:
+        tmp.unlink(missing_ok=True)
+        raise UserError("The presenter model couldn't be downloaded. Check your internet, or switch off \"Remove the presenter\".") from e
+    if sha.hexdigest() != MODEL_SHA:
+        tmp.unlink(missing_ok=True)
+        raise UserError("The presenter model arrived damaged. Please try again.")
+    tmp.replace(p)
+    return p
