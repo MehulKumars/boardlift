@@ -85,3 +85,55 @@ class Masker:
         out = np.zeros(im.shape[:2], bool)
         out[y0:y1, x0:x1] = self.crop(im[y0:y1, x0:x1], (x0, y0), im.shape[:2])
         return out
+
+    def crop(self, c: np.ndarray, origin: tuple[int, int], full: tuple[int, int], strict: bool = False) -> np.ndarray:
+        """Mask for a part of the picture. `origin` and `full` tell where it sits, so the picture's edges are known."""
+        (x0, y0), (H, W) = origin, full
+        y1, x1 = y0 + c.shape[0], x0 + c.shape[1]
+        out = np.zeros(c.shape[:2], bool)
+        if min(c.shape[:2]) < 24:
+            return out
+        r = cv2.resize(c, (320, 320), interpolation=cv2.INTER_AREA)[:, :, ::-1].astype(np.float32)
+        r = (r / max(float(r.max()), 1.0) - (0.485, 0.456, 0.406)) / (0.229, 0.224, 0.225)
+        x = r.transpose(2, 0, 1)[None].astype(np.float32)
+        with self.lock:
+            o = self.net.run(None, {self.name: x})[0][0, 0]
+        if o.max() < 0.6:  # nobody there; scaling the noise up would invent someone
+            return out
+        # outlines don't need full resolution: half size is four times faster and looks the same after growing
+        k = 2 if W >= 1280 else 1
+        h, w = (y1 - y0) // k, (x1 - x0) // k
+        small = cv2.resize(c, (w, h), interpolation=cv2.INTER_AREA) if k > 1 else c
+        net = cv2.resize((o - o.min()) / (np.ptp(o) + 1e-6), (w, h)) > 0.35
+        u = (net | _dark_solids(small, W // k)).astype(np.uint8)
+        n, lab, st, _ = cv2.connectedComponentsWithStats(u)
+        hits = np.bincount(lab.ravel(), weights=net.ravel(), minlength=n)
+        good = np.zeros(n, np.uint8)
+        for i in range(1, n):
+            bx, by, bw, bh, a = st[i]
+            # a person is cut off by the edge of the picture, or is clearly what the network saw
+            touches = (by + bh) * k + y0 >= H - 14 or bx * k + x0 <= 8 or (bx + bw) * k + x0 >= W - 8 or by * k + y0 <= 8
+            if a * k * k > 0.0014 * H * W and (touches or hits[i] > 0.6 * a):
+                good[i] = 1
+        if good.any():  # a waving hand, cut off from the body by the sleeve or the edge of the cut-out
+            near = cv2.dilate(good[lab], np.ones((W // k // 12 | 1,) * 2, np.uint8)) > 0
+            for i in range(1, n):
+                bx, by, bw, bh, a = st[i]
+                if not good[i] and a * k * k > 0.00015 * H * W and hits[i] > 0.6 * a and near[by : by + bh, bx : bx + bw].any():
+                    good[i] = 1
+        keep = good[lab]
+        m = max(3, W // k // 62) | 1
+        keep = cv2.morphologyEx(keep, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (m, m)))
+        ct, _ = cv2.findContours(keep, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        keep[:] = 0
+        cv2.drawContours(keep, ct, -1, 1, -1)
+        # a hand in front of the body can leave a pocket in the outline. Anything in there that isn't paper belongs to them
+        if keep.any() and (keep == 0).any():
+            p = W // k // 30 | 1
+            pocket = (cv2.morphologyEx(cv2.copyMakeBorder(keep, p, p, p, p, cv2.BORDER_CONSTANT), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (p, p)))[p:-p, p:-p] > 0) & (keep == 0)
+            if pocket.any():
+                ground = np.median(small[keep == 0].reshape(-1, 3), 0)
+                keep |= (pocket & (np.abs(cv2.blur(small, (7, 7)).astype(np.float32) - ground).max(2) > 40)).astype(np.uint8)
+        g = max(3, W // k // (150 if strict else 90)) | 1
+        keep = cv2.dilate(keep, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (g, g)))
+        return cv2.resize(keep, (x1 - x0, y1 - y0), interpolation=cv2.INTER_NEAREST) > 0
