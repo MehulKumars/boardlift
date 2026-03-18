@@ -79,3 +79,9 @@ class Masker:
         self.name = self.net.get_inputs()[0].name
         self.gpu = self.net.get_providers()[0] != "CPUExecutionProvider"
         self.lock = threading.Lock()  # DirectML crashes when two threads share a session
+
+    def __call__(self, im: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray:
+        x0, y0, x1, y1 = box
+        out = np.zeros(im.shape[:2], bool)
+        out[y0:y1, x0:x1] = self.crop(im[y0:y1, x0:x1], (x0, y0), im.shape[:2])
+        return out
