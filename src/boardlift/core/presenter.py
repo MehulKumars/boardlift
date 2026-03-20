@@ -137,3 +137,12 @@ class Masker:
         g = max(3, W // k // (150 if strict else 90)) | 1
         keep = cv2.dilate(keep, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (g, g)))
         return cv2.resize(keep, (x1 - x0, y1 - y0), interpolation=cv2.INTER_NEAREST) > 0
+
+
+def _dark_solids(c: np.ndarray, W: int) -> np.ndarray:
+    """Chairs and dark clothes. Text strokes are far too thin to survive the opening."""
+    g = cv2.cvtColor(c, cv2.COLOR_BGR2GRAY)
+    if np.median(g) < 110:  # dark board: everything is dark, leave it to the network
+        return np.zeros(g.shape, bool)
+    k = max(5, W // 77) | 1
+    return cv2.morphologyEx((g < 95).astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8)) > 0
