@@ -146,3 +146,48 @@ def _dark_solids(c: np.ndarray, W: int) -> np.ndarray:
         return np.zeros(g.shape, bool)
     k = max(5, W // 77) | 1
     return cv2.morphologyEx((g < 95).astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8)) > 0
+
+
+def static_overlay(frames: list[np.ndarray], zone: np.ndarray, full: tuple[int, int], people: np.ndarray | None = None) -> np.ndarray | None:
+    """Parts next to the presenter that stay the same while the slides change: the room behind a webcam picture, a round camera bubble.
+
+    `frames` should show different slides. `people` marks the presenter: their shirt and chair also stay the same.
+    """
+    if len(frames) < 4:
+        return None
+    H, W = full
+    z = cv2.resize(zone.astype(np.uint8), (W // 4, H // 4), interpolation=cv2.INTER_NEAREST)
+    near = cv2.dilate(z, np.ones((max(3, H // 4 // 7),) * 2, np.uint8)) > 0
+    st = np.stack([cv2.resize(f, (W // 4, H // 4), interpolation=cv2.INTER_AREA) for f in frames]).astype(np.float32)
+    med = np.median(st, 0)
+    # a webcam room has noise and texture, so compare with the median and accept small wobble
+    same = (np.abs(st - med).max(3) < 16).mean(0) > 0.8
+    paper = np.median(st[:, ~near].reshape(-1, 3), 0) if (~near).any() else np.array([255.0] * 3)
+    other = np.abs(med - paper).max(2) > 26
+    m = same & other & near
+    if people is not None:
+        m &= cv2.dilate(cv2.resize(people.astype(np.uint8), (W // 4, H // 4), interpolation=cv2.INTER_NEAREST), np.ones((5, 5), np.uint8)) == 0
+    if m.sum() < 0.003 * m.size:
+        return None
+    # a frame drawn around the webcam picture, with the person somewhere inside
+    n, lab, stt, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)))
+    for i in range(1, n):
+        x, y, w, h, a = stt[i]
+        if a > 60 and (z[y : y + h, x : x + w] > 0).sum() > 0.8 * (z > 0).sum() and w * h < 0.2 * m.size:
+            m[y : y + h, x : x + w] = True
+    u = cv2.morphologyEx((m | (z > 0)).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, lab, stt, _ = cv2.connectedComponentsWithStats(u)
+    out = np.zeros_like(u)
+    for i in range(1, n):
+        x, y, w, h, a = stt[i]
+        part = lab == i
+        if not (part & (z > 0)).any() or (part & m).sum() < 0.12 * a:
+            continue
+        if a > 0.8 * w * h:
+            out[y : y + h, x : x + w] = 1  # a webcam rectangle
+        else:
+            out[part] = 1
+    if not out.any():
+        return None
+    out = cv2.dilate(out, np.ones((3, 3), np.uint8))
+    return cv2.resize(out, (W, H), interpolation=cv2.INTER_NEAREST) > 0
