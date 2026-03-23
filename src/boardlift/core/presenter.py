@@ -191,3 +191,8 @@ def static_overlay(frames: list[np.ndarray], zone: np.ndarray, full: tuple[int, 
         return None
     out = cv2.dilate(out, np.ones((3, 3), np.uint8))
     return cv2.resize(out, (W, H), interpolation=cv2.INTER_NEAREST) > 0
+
+
+def crowd(frames: list[np.ndarray], masker: Masker) -> float:
+    """How much of the picture people take up, as a median over a few frames."""
+    return float(np.median([masker.crop(f, (0, 0), f.shape[:2]).mean() for f in frames])) if frames else 0.0
