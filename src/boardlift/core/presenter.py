@@ -196,3 +196,22 @@ def static_overlay(frames: list[np.ndarray], zone: np.ndarray, full: tuple[int, 
 def crowd(frames: list[np.ndarray], masker: Masker) -> float:
     """How much of the picture people take up, as a median over a few frames."""
     return float(np.median([masker.crop(f, (0, 0), f.shape[:2]).mean() for f in frames])) if frames else 0.0
+
+
+def is_webcam(box: tuple[int, int, int, int], frames: list[np.ndarray], masker: Masker) -> bool:
+    """Is there a person in this box most of the time, and cut off by its edges?
+
+    A logo has nobody in it. Someone standing in front of the slide reaches beyond any box.
+    """
+    x0, y0, x1, y1 = box
+    good = 0
+    for f in frames:
+        H, W = f.shape[:2]
+        gx, gy = (x1 - x0) // 2, (y1 - y0) // 2
+        near = (max(0, x0 - gx), max(0, y0 - gy), min(W, x1 + gx), min(H, y1 + gy))
+        inside = masker.crop(f[y0:y1, x0:x1], (0, 0), (y1 - y0, x1 - x0))
+        around = masker(f, near)
+        e = W // 70
+        around[max(0, y0 - e) : y1 + e, max(0, x0 - e) : x1 + e] = False
+        good += bool(inside.mean() > 0.1 and around.sum() < 0.1 * inside.sum())
+    return len(frames) > 1 and good > 0.6 * len(frames)
