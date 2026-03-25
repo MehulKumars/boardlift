@@ -30,3 +30,21 @@ class ViewStore:
         if im is None or m is None:
             raise FileNotFoundError(self.d / f"{k:05d}")
         return im, m > 127
+
+
+def build(runs: list[Run], s: Samples, layouts: list[Layout], masker: Masker | None, store: ViewStore, job: Job) -> None:
+    def one(r: Run) -> None:
+        job.tick()
+        lay = layouts[r.layout]
+        ims = [s.load(i) for i in r.frames]
+        H, W = ims[0].shape[:2]
+        box = lay.box((H, W))
+        if box is None:
+            store.save(r.id, ims[-1], np.ones((H, W), bool) if lay.overlay is None else ~lay.overlay)
+            return
+        masks = [masker(im, box) if masker else np.zeros((H, W), bool) for im in ims]
+        if lay.overlay is not None:
+            masks = [m | lay.overlay for m in masks]
+        store.save(r.id, *_vote(ims, masks, box))
+
+    job.map(one, runs, workers=min(job.workers, 6))
