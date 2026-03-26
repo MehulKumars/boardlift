@@ -48,3 +48,34 @@ def build(runs: list[Run], s: Samples, layouts: list[Layout], masker: Masker | N
         store.save(r.id, *_vote(ims, masks, box))
 
     job.map(one, runs, workers=min(job.workers, 6))
+
+
+def _vote(ims: list[np.ndarray], masks: list[np.ndarray], box: tuple[int, int, int, int]) -> tuple[np.ndarray, np.ndarray]:
+    """The newest frame wins wherever the board is visible. Near the presenter, frames must agree with each other,
+    so a hand the mask missed in one frame doesn't end up on the page."""
+    x0, y0, x1, y1 = box
+    out, seen = ims[-1].copy(), ~masks[-1]
+    if len(ims) == 1:
+        return out, seen
+    grow = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+    hide = np.stack([cv2.dilate(m[y0:y1, x0:x1].astype(np.uint8), grow) > 0 for m in masks])
+    part = np.stack([im[y0:y1, x0:x1] for im in ims])
+    count = (~hide).sum(0)
+    med, lo, hi = _stats(part, hide)
+    differ = (hi.astype(np.int16) - lo).max(2) > 45
+    best = np.where((count >= 3)[..., None], med, np.where(((count == 2) & differ)[..., None], hi, med))
+    new, nh = part[-1], hide[-1]
+    odd = ~nh & (count >= 3) & (np.abs(med.astype(np.int16) - new).max(2) > 40)
+    ghost = np.zeros_like(nh)
+    if odd.any():  # only blobs that touch the presenter are suspicious; new writing elsewhere is welcome
+        c = cv2.morphologyEx(odd.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+        _n, lab, st, _ = cv2.connectedComponentsWithStats(c)
+        near = cv2.dilate(nh.astype(np.uint8), np.ones((25, 25), np.uint8)) > 0
+        for i in np.unique(lab[near & (c > 0)]):
+            if i and st[i][4] > 400:
+                ghost |= lab == i
+        ghost = cv2.dilate(ghost.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    use = ~nh & ~ghost
+    out[y0:y1, x0:x1] = np.where(use[..., None], new, best)
+    seen[y0:y1, x0:x1] = use | (count > 0)
+    return out, seen
