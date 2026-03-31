@@ -98,3 +98,17 @@ def _stats(part: np.ndarray, hide: np.ndarray) -> tuple[np.ndarray, np.ndarray, 
             v = np.take_along_axis(p, np.broadcast_to(i[None, ..., None], (1, *i.shape, 3)), 0)[0]
             dst[y : y + 64] = np.where((c > 0)[..., None], v, 255)
     return med, lo, hi
+
+
+def recover(video: Video, runs: list[Run], layouts: list[Layout], masker: Masker, store: ViewStore, job: Job, budget: float, fps: float = 4.0, keep: int = 9) -> int:
+    """Looks much closer at the views of one board for moments when the presenter leans away. Returns newly seen pixels.
+
+    Reading every second again would take as long as the rest of the work, so a budget of seconds is spread in short
+    stretches over the time the board was on screen. People move all the time; more stretches beat longer ones.
+    """
+    runs = sorted(runs, key=lambda r: -r.seconds)[:14]
+    total = sum(r.seconds for r in runs) or 1.0
+    gained = 0
+    for r in runs:
+        gained += _recover(video, r, layouts[r.layout], masker, store, job, max(4.0, budget * r.seconds / total), fps, keep)
+    return gained
