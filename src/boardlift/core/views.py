@@ -112,3 +112,11 @@ def recover(video: Video, runs: list[Run], layouts: list[Layout], masker: Masker
     for r in runs:
         gained += _recover(video, r, layouts[r.layout], masker, store, job, max(4.0, budget * r.seconds / total), fps, keep)
     return gained
+
+
+def _stretches(a: float, b: float, budget: float, piece: float = 5.0) -> list[tuple[float, float]]:
+    span = b - a
+    if span <= budget * 1.2:
+        return [(a, b)]
+    n = max(1, round(budget / piece))
+    return [(a + span * (i + 0.5) / n - piece / 2, a + span * (i + 0.5) / n + piece / 2) for i in range(n)]
