@@ -120,3 +120,52 @@ def _stretches(a: float, b: float, budget: float, piece: float = 5.0) -> list[tu
         return [(a, b)]
     n = max(1, round(budget / piece))
     return [(a + span * (i + 0.5) / n - piece / 2, a + span * (i + 0.5) / n + piece / 2) for i in range(n)]
+
+
+def _recover(video: Video, r: Run, lay: Layout, masker: Masker, store: ViewStore, job: Job, budget: float, fps: float, keep: int) -> int:
+    im, seen = store.load(r.id)
+    H, W = seen.shape
+    box = lay.box((H, W))
+    if box is None:
+        return 0
+    x0, y0, x1, y1 = box
+    x0, y0 = x0 // 2 * 2, y0 // 2 * 2
+    x1, y1 = x0 + (x1 - x0) // 2 * 2, y0 + (y1 - y0) // 2 * 2
+    want = ~seen[y0:y1, x0:x1]
+    if lay.overlay is not None:  # an opaque box never moves, so there is nothing to wait for
+        want &= ~lay.overlay[y0:y1, x0:x1]
+    if want.sum() < 200:
+        return 0
+    h, w = want.shape
+    if r.seconds < 8:
+        fps = 10.0
+    idx = np.flatnonzero(want)  # only the covered pixels matter, and they are a small part of the crop
+    buf = np.zeros((keep, len(idx), 3), np.uint8)
+    cnt = np.zeros(len(idx), np.int32)
+    for a, b in _stretches(r.t0 + 0.1, r.t1 - 0.1, budget):
+        for yuv in window(video, a, b, fps, job, crop=(x0, y0, w, h)):
+            f = bgr(yuv)
+            ok = ~masker.crop(f, (x0, y0), (H, W), strict=True).ravel()[idx]
+            if ok.any():
+                at = np.flatnonzero(ok)
+                buf[cnt[at] % keep, at] = f.reshape(-1, 3)[idx[at]]
+                cnt[at] += 1
+        if cnt.min() >= 5:  # everything has been seen
+            break
+    got = np.zeros((h, w), bool)
+    got.ravel()[idx] = cnt >= 3
+    if not got.any():
+        return 0
+    hide = np.arange(keep)[:, None] >= np.minimum(cnt, keep)[None]
+    m1, l1, h1 = _stats(buf[:, None], hide[:, None])
+    med, lo, hi = (np.full((h * w, 3), 255, np.uint8) for _ in range(3))
+    for dst, src in ((med, m1), (lo, l1), (hi, h1)):
+        dst[idx] = src[0]
+    med, lo, hi = (x.reshape(h, w, 3) for x in (med, lo, hi))
+    # pixels that never settle down are leftovers of the presenter, not board
+    steady = (hi.astype(np.int16) - lo).max(2) < 90
+    use = cv2.morphologyEx((got & steady).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)) > 0
+    im[y0:y1, x0:x1][use] = med[use]
+    seen[y0:y1, x0:x1][use] = True
+    store.save(r.id, im, seen)
+    return int(use.sum())
