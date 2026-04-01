@@ -169,3 +169,29 @@ def _recover(video: Video, r: Run, lay: Layout, masker: Masker, store: ViewStore
     seen[y0:y1, x0:x1][use] = True
     store.save(r.id, im, seen)
     return int(use.sum())
+
+
+def tidy(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
+    """Removes solid grey or dark leftovers (a sleeve, the edge of a chair) that touch the covered area. Text is too thin to match."""
+    H, W = seen.shape
+    hole = (~seen).astype(np.uint8)
+    e = max(4, W // 160)
+    hole[:e], hole[-e:], hole[:, :e], hole[:, -e:] = 0, 0, 0, 0
+    if hole.sum() < 0.001 * H * W:
+        return seen
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+    if np.median(g[seen]) < 110:
+        return seen
+    sat = im.max(2).astype(np.int16) - im.min(2)
+    k = max(5, W // 213) | 1
+    core = cv2.morphologyEx(((g < 188) & (sat < 26) & seen).astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    _n, lab, st, _ = cv2.connectedComponentsWithStats(core)
+    touch = cv2.dilate(hole, np.ones((7, 7), np.uint8)) > 0
+    kill = np.zeros_like(core)
+    for i in np.unique(lab[touch & (core > 0)]):
+        if i and 60 < st[i][4] < 0.02 * H * W:
+            kill[lab == i] = 1
+    if not kill.any():
+        return seen
+    near = cv2.dilate(hole, np.ones((W // 43,) * 2, np.uint8)) > 0
+    return seen & ~((cv2.dilate(kill, np.ones((15, 15), np.uint8)) > 0) & near)
