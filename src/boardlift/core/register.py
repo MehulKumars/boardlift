@@ -14,3 +14,11 @@ from .views import ViewStore
 FW = 960  # features are taken at this width
 
 
+@dataclass
+class Feat:
+    g: np.ndarray
+    ok: np.ndarray
+    pt: np.ndarray
+    de: np.ndarray
+    ink: np.ndarray
+    f: float  # full-size pixels per feature pixel
