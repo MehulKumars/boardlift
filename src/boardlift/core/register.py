@@ -22,3 +22,21 @@ class Feat:
     de: np.ndarray
     ink: np.ndarray
     f: float  # full-size pixels per feature pixel
+
+
+@dataclass
+class Edge:
+    i: int
+    j: int
+    inliers: int
+    s: float  # x_j = s * x_i + t (full-size pixels)
+    t: np.ndarray
+    a_in_b: float
+    b_in_a: float
+    overlap: float
+    p: np.ndarray
+    q: np.ndarray
+
+    @property
+    def weight(self) -> float:
+        return self.inliers * max(self.a_in_b, self.b_in_a) * (1 + self.overlap)
