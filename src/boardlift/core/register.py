@@ -48,3 +48,8 @@ class Board:
     s: np.ndarray  # canvas = s * x + t per view
     t: np.ndarray
     flags: dict = field(default_factory=dict)
+
+
+def ink(g: np.ndarray, sigma: float = 9, level: int = 28) -> np.ndarray:
+    """Strokes and edges, dark on light or light on dark alike."""
+    return (cv2.absdiff(g, cv2.GaussianBlur(g, (0, 0), sigma)) > level).astype(np.uint8)
