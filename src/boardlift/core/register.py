@@ -53,3 +53,20 @@ class Board:
 def ink(g: np.ndarray, sigma: float = 9, level: int = 28) -> np.ndarray:
     """Strokes and edges, dark on light or light on dark alike."""
     return (cv2.absdiff(g, cv2.GaussianBlur(g, (0, 0), sigma)) > level).astype(np.uint8)
+
+
+def features(im: np.ndarray, seen: np.ndarray, n: int = 1800) -> Feat:
+    H, W = seen.shape
+    f = W / FW
+    size = (FW, max(2, round(H / f)))
+    g = cv2.resize(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), size, interpolation=cv2.INTER_AREA)
+    ok = cv2.resize(seen.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST)
+    ok[:4], ok[-6:], ok[:, :4], ok[:, -4:] = 0, 0, 0, 0
+    ok = cv2.erode(ok, np.ones((5, 5), np.uint8))
+    # paint covered areas in the colour of the paper, or their outline would count as writing
+    if not ok.all() and ok.any():
+        g[ok == 0] = int(np.median(g[ok > 0]))
+    kp, de = cv2.SIFT_create(n, contrastThreshold=0.03).detectAndCompute(g, ok)
+    if de is None:
+        de = np.zeros((0, 128), np.float32)
+    return Feat(g, ok, np.float32([k.pt for k in kp]).reshape(-1, 2), np.sqrt(de / (de.sum(1, keepdims=True) + 1e-6)).astype(np.float32), ink(g) * ok, f)
