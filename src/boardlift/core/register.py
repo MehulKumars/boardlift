@@ -40,3 +40,11 @@ class Edge:
     @property
     def weight(self) -> float:
         return self.inliers * max(self.a_in_b, self.b_in_a) * (1 + self.overlap)
+
+
+@dataclass
+class Board:
+    views: list[int]
+    s: np.ndarray  # canvas = s * x + t per view
+    t: np.ndarray
+    flags: dict = field(default_factory=dict)
