@@ -70,3 +70,32 @@ def features(im: np.ndarray, seen: np.ndarray, n: int = 1800) -> Feat:
     if de is None:
         de = np.zeros((0, 128), np.float32)
     return Feat(g, ok, np.float32([k.pt for k in kp]).reshape(-1, 2), np.sqrt(de / (de.sum(1, keepdims=True) + 1e-6)).astype(np.float32), ink(g) * ok, f)
+
+
+def candidates(F: list[Feat], job: Job, top: int = 7, near: int = 3) -> list[tuple[int, int]]:
+    """Which pairs are worth a close look?
+
+    Comparing every pair of a long lecture takes 20 minutes. Instead every view asks one shared index of descriptors
+    which other views contain the same details, and only the best few are compared properly.
+    """
+    n, per = len(F), 160
+    pairs = {(i, j) for i in range(n) for j in range(i + 1, min(n, i + near + 1))}
+    pick = [f.de[:: max(1, len(f.de) // per)][:per] for f in F]
+    own = np.concatenate([np.full(len(p), i, np.int32) for i, p in enumerate(pick)]) if n else np.zeros(0, np.int32)
+    bank = np.concatenate(pick) if n else np.zeros((0, 128), np.float32)
+    start = np.concatenate([[0], np.cumsum([len(p) for p in pick])])
+    for i, p in enumerate(pick):
+        job.progress(i, n, "looking for repeats")
+        if len(p) < 12 or start[i + 1] >= len(bank):
+            continue
+        # only later views: each pair needs one look
+        q, k = np.nonzero(p @ bank[start[i + 1] :].T > 0.86)
+        if len(q) == 0:
+            continue
+        o = own[start[i + 1] + k]
+        hit = np.unique(o.astype(np.int64) * len(p) + q)  # a detail counts once per view, however often it repeats
+        votes = np.bincount(hit // len(p), minlength=n)
+        for j in np.argsort(-votes)[:top]:
+            if votes[j] >= 5:
+                pairs.add((i, int(j)))
+    return sorted(pairs)
