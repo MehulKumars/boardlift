@@ -99,3 +99,52 @@ def candidates(F: list[Feat], job: Job, top: int = 7, near: int = 3) -> list[tup
             if votes[j] >= 5:
                 pairs.add((i, int(j)))
     return sorted(pairs)
+
+
+def match(i: int, j: int, A: Feat, B: Feat) -> Edge | None:
+    if len(A.pt) < 12 or len(B.pt) < 12:
+        return None
+    sim = A.de @ B.de.T
+    r = np.arange(len(sim))
+    b = sim.argmax(1)
+    s0 = sim[r, b].copy()
+    sim[r, b] = -1
+    s1 = sim.max(1)
+    ok = np.sqrt(np.maximum(2 - 2 * s0, 0)) < 0.8 * np.sqrt(np.maximum(2 - 2 * s1, 0))
+    if ok.sum() < 12:
+        return None
+    P, Q = A.pt[ok], B.pt[b[ok]]
+    M, inl = cv2.estimateAffinePartial2D(P, Q, method=cv2.RANSAC, ransacReprojThreshold=2.5, maxIters=1500)
+    if M is None:
+        return None
+    inl = inl.ravel() > 0
+    s, rot = float(np.hypot(M[0, 0], M[1, 0])), abs(float(np.arctan2(M[1, 0], M[0, 0])))
+    if inl.sum() < 12 or rot > 0.02 or not 0.15 < s < 6.5:
+        return None
+    h, w = A.g.shape
+    H2, W2 = B.g.shape
+    one = np.ones((7, 7), np.uint8)
+    if s <= 1:  # compare at the coarser of the two
+        flag = cv2.INTER_AREA if s < 0.7 else cv2.INTER_LINEAR
+        wa = cv2.warpAffine(A.ok, M, (W2, H2), flags=cv2.INTER_NEAREST)
+        o = cv2.erode(((wa > 0) & (B.ok > 0)).astype(np.uint8), one)
+        src = cv2.GaussianBlur(A.g, (0, 0), 0.5 / s) if s < 0.7 else A.g
+        I, J = ink(cv2.warpAffine(src, M, (W2, H2), flags=flag, borderValue=255)) * o, B.ink * o
+    else:
+        Mi = cv2.invertAffineTransform(M)
+        flag = cv2.INTER_AREA if s > 1.4 else cv2.INTER_LINEAR
+        wb = cv2.warpAffine(B.ok, Mi, (w, h), flags=cv2.INTER_NEAREST)
+        o = cv2.erode(((wb > 0) & (A.ok > 0)).astype(np.uint8), one)
+        src = cv2.GaussianBlur(B.g, (0, 0), 0.5 * s) if s > 1.4 else B.g
+        J, I = ink(cv2.warpAffine(src, Mi, (w, h), flags=flag, borderValue=255)) * o, A.ink * o
+    ni, nj = int(I.sum()), int(J.sum())
+    if min(ni, nj) < 60:
+        return None
+    ab, ba = float((I & cv2.dilate(J, one)).sum()) / ni, float((J & cv2.dilate(I, one)).sum()) / nj
+    P, Q = P[inl] * A.f, Q[inl] * B.f
+    if len(P) > 40:
+        k = np.linspace(0, len(P) - 1, 40).astype(int)
+        P, Q = P[k], Q[k]
+    a0, b0 = P.mean(0), Q.mean(0)
+    s = float(((P - a0) * (Q - b0)).sum() / max(1e-6, ((P - a0) ** 2).sum()))
+    return Edge(i, j, int(inl.sum()), s, b0 - s * a0, ab, ba, float(o.mean()), P, Q)
