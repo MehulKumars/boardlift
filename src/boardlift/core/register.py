@@ -148,3 +148,17 @@ def match(i: int, j: int, A: Feat, B: Feat) -> Edge | None:
     a0, b0 = P.mean(0), Q.mean(0)
     s = float(((P - a0) * (Q - b0)).sum() / max(1e-6, ((P - a0) ** 2).sum()))
     return Edge(i, j, int(inl.sum()), s, b0 - s * a0, ab, ba, float(o.mean()), P, Q)
+
+
+def trusted(e: Edge, W: int) -> bool:
+    """Two slides often share a header or a diagram. Only a match of the *whole* overlap counts as the same board."""
+    if not 0.2 <= e.s <= 5 or e.overlap < 0.04:
+        return False
+
+    def spread(p: np.ndarray) -> float:
+        return float(min(np.ptp(p[:, 0]), np.ptp(p[:, 1]) * 1.8))
+    if min(spread(e.p), spread(e.q)) < 0.036 * W or max(np.ptp(e.p[:, 0]), np.ptp(e.p[:, 1])) < 0.104 * W:
+        return False
+    near = e.j - e.i <= 3
+    hi, lo = max(e.a_in_b, e.b_in_a), min(e.a_in_b, e.b_in_a)
+    return e.inliers >= (14 if near else 24) and hi >= (0.85 if near else 0.9) and lo >= (0.3 if near else 0.45)
