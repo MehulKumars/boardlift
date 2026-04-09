@@ -162,3 +162,52 @@ def trusted(e: Edge, W: int) -> bool:
     near = e.j - e.i <= 3
     hi, lo = max(e.a_in_b, e.b_in_a), min(e.a_in_b, e.b_in_a)
     return e.inliers >= (14 if near else 24) and hi >= (0.85 if near else 0.9) and lo >= (0.3 if near else 0.45)
+
+
+def group(n: int, runs: list[Run], edges: list[Edge], size: tuple[int, int]) -> list[Board]:
+    """Joins views into boards. When two groups meet, all matches between them vote on how they fit, so one wrong
+    match can't glue two slides together or bend a board."""
+    W, H = size
+    E = sorted((e for e in edges if trusted(e, W)), key=lambda e: -e.weight)
+    T = {k: (1.0, np.zeros(2)) for k in range(n)}
+    cl = {k: k for k in range(n)}
+    mem = {k: [k] for k in range(n)}
+    corners = np.array([[0, 0], [W, 0], [0, H], [W, H]], float)
+    by: dict[int, list[Edge]] = {k: [] for k in range(n)}
+    for e in E:
+        by[e.i].append(e)
+        by[e.j].append(e)
+
+    def implied(e: Edge, a: int) -> tuple[float, np.ndarray]:
+        (si, ti), (sj, tj) = T[e.i], T[e.j]
+        S = si / (e.s * sj)
+        V = ti - si * e.t / e.s - S * tj
+        return (S, V) if cl[e.i] == a else (1 / S, -V / S)
+
+    for e in E:
+        a, b = cl[e.i], cl[e.j]
+        if a == b:
+            continue
+        small = a if len(mem[a]) < len(mem[b]) else b
+        X = {id(f): f for k in mem[small] for f in by[k] if {cl[f.i], cl[f.j]} == {a, b}}
+        fits = [(f, implied(f, a)) for f in X.values()]
+        best = (0.0, 1.0, np.zeros(2), 0)
+        for f, (S, V) in sorted(fits, key=lambda x: -x[0].weight)[:25]:
+            k = f.j if cl[f.j] == b else f.i
+            sk, tk = T[k]
+            P = corners * sk + tk
+            ok = [g for g, (S2, V2) in fits if np.abs((S * P + V) - (S2 * P + V2)).max() < 0.03 * W * sk * S]
+            w = sum(g.inliers for g in ok)
+            if w > best[0]:
+                best = (w, S, V, len(ok))
+        _, S, V, support = best
+        if support < max(1, 0.3 * len(fits)):
+            continue
+        if support == 1 and e.inliers < 60 and all(f.j - f.i > 3 for f, _ in fits):
+            continue
+        for k in mem[b]:
+            s, t = T[k]
+            T[k] = (S * s, S * t + V)
+            cl[k] = a
+        mem[a] += mem.pop(b)
+    return [_refine(sorted(v), T, E, runs) for v in sorted(mem.values(), key=min)]
