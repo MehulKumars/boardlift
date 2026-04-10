@@ -211,3 +211,47 @@ def group(n: int, runs: list[Run], edges: list[Edge], size: tuple[int, int]) -> 
             cl[k] = a
         mem[a] += mem.pop(b)
     return [_refine(sorted(v), T, E, runs) for v in sorted(mem.values(), key=min)]
+
+
+def _refine(c: list[int], T: dict, E: list[Edge], runs: list[Run]) -> Board:
+    """Least squares over all matches of one board: a scale and a shift per view."""
+    ix = {v: q for q, v in enumerate(c)}
+    m = len(c)
+    q0 = max(range(m), key=lambda q: runs[c[q]].n)
+    s0, t0 = T[c[q0]]
+    X = np.array([[T[k][0] / s0, *((T[k][1] - t0) / s0)] for k in c])
+    if m == 1:
+        return Board(c, X[:, 0], X[:, 1:])
+    I, L, w0 = [], [], []
+    for e in E:
+        if e.i not in ix or e.j not in ix:
+            continue
+        i, j = ix[e.i], ix[e.j]
+        u = 1 / min(X[i, 0], X[j, 0])
+        if np.median(np.abs((e.p * X[i, 0] + X[i, 1:]) - (e.q * X[j, 0] + X[j, 1:]))) * u > 40:
+            continue
+        o = np.ones(len(e.p))
+        for d in (0, 1):
+            I.append(np.tile([3 * i, 3 * i + 1 + d, 3 * j, 3 * j + 1 + d], (len(e.p), 1)))
+            L.append(np.stack([e.p[:, d], o, -e.q[:, d], -o], 1))
+            w0.append(o * u)
+    if not I:
+        return Board(c, X[:, 0], X[:, 1:])
+    I, L, w0 = np.concatenate(I), np.concatenate(L), np.concatenate(w0)
+    Z = X.ravel().copy()
+    fr = np.setdiff1d(np.arange(3 * m), [3 * q0, 3 * q0 + 1, 3 * q0 + 2])
+    for _ in range(6):
+        w = w0**2 / (1 + ((L * Z[I]).sum(1) * w0 / 2) ** 2)
+        G = np.zeros((3 * m, 3 * m))
+        lw = L * w[:, None]
+        for u in range(4):
+            for v in range(4):
+                np.add.at(G, (I[:, u], I[:, v]), lw[:, u] * L[:, v])
+        try:
+            Z[fr] = np.linalg.solve(G[np.ix_(fr, fr)] + 1e-9 * np.eye(len(fr)), -G[fr, 3 * q0])
+        except np.linalg.LinAlgError:
+            return Board(c, X[:, 0], X[:, 1:])
+    Z = Z.reshape(m, 3)
+    if (Z[:, 0] < 0.5 * X[:, 0].min()).any():  # never let the fit collapse
+        Z = X
+    return Board(c, Z[:, 0], Z[:, 1:])
