@@ -255,3 +255,16 @@ def _refine(c: list[int], T: dict, E: list[Edge], runs: list[Run]) -> Board:
     if (Z[:, 0] < 0.5 * X[:, 0].min()).any():  # never let the fit collapse
         Z = X
     return Board(c, Z[:, 0], Z[:, 1:])
+
+
+def align(runs: list[Run], store: ViewStore, size: tuple[int, int], job: Job) -> tuple[list[Board], list[Edge], list[Feat]]:
+    F = job.map(lambda r: features(*store.load(r.id)), runs, label="views read")
+    pairs = candidates(F, job)
+    old = cv2.getNumThreads()
+    cv2.setNumThreads(1)
+    try:
+        found = job.map(lambda p: match(p[0], p[1], F[p[0]], F[p[1]]), pairs, label="pairs compared")
+    finally:
+        cv2.setNumThreads(old)
+    edges = [e for e in found if e]
+    return group(len(runs), runs, edges, size), edges, F
