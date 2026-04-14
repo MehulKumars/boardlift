@@ -268,3 +268,82 @@ def align(runs: list[Run], store: ViewStore, size: tuple[int, int], job: Job) ->
         cv2.setNumThreads(old)
     edges = [e for e in found if e]
     return group(len(runs), runs, edges, size), edges, F
+
+
+def hidden_boxes(edges: list[Edge], F: list[Feat], runs: list[Run], zones: dict[int, np.ndarray], size: tuple[int, int]) -> dict[int, np.ndarray]:
+    """Finds opaque things fixed to the screen: a white card behind the presenter, a toolbar.
+
+    If view j shows text at a spot and view i, lined up with it, shows empty paper there, something covers view i.
+    One pair proves little. The same spot failing in most pairs does. Returns a full-size mask per layout.
+    """
+    W, H = size
+    out: dict[int, np.ndarray] = {}
+    miss: dict[int, np.ndarray] = {}
+    seen: dict[int, np.ndarray] = {}
+    stuck: dict[int, np.ndarray] = {}
+    both: dict[int, np.ndarray] = {}
+    moved: dict[int, int] = {}
+    use = [e for e in edges if trusted(e, W) and (abs(e.s - 1) > 0.08 or np.abs(e.t).max() > 0.06 * W)]
+    per: dict[int, int] = {}
+    for e in sorted(use, key=lambda e: -e.weight):
+        for i, j, M in ((e.i, e.j, _aff(1 / e.s, -e.t / e.s, F[e.i].f)), (e.j, e.i, _aff(e.s, e.t, F[e.i].f))):
+            lay = runs[i].layout
+            if per.get(lay, 0) > 160:
+                continue
+            per[lay] = per.get(lay, 0) + 1
+            A, B = F[i], F[j]
+            h, w = A.g.shape
+            if lay not in miss:
+                miss[lay], seen[lay], stuck[lay], both[lay] = (np.zeros((h, w), np.float32) for _ in range(4))
+                moved[lay] = 0
+            b = cv2.warpAffine(B.g, M, (w, h), flags=cv2.INTER_LINEAR, borderValue=0)
+            ok = (cv2.warpAffine(B.ok, M, (w, h), flags=cv2.INTER_NEAREST) > 0) & (A.ok > 0)
+            want = (ink(b) > 0) & ok
+            flat = cv2.dilate(A.ink, np.ones((9, 9), np.uint8)) == 0
+            seen[lay] += want
+            miss[lay] += want & flat
+            stuck[lay] += (cv2.absdiff(A.g, B.g) < 9) & (cv2.absdiff(A.g, b) > 34) & ok
+            both[lay] += ok
+            moved[lay] += 1
+    cards: dict[int, tuple[int, int, int, int]] = {}
+    bars: dict[int, np.ndarray] = {}
+    for lay, n in moved.items():
+        h, w = miss[lay].shape
+        if n >= 6:  # toolbars: same pixels on screen although the board moved underneath
+            rate = (stuck[lay] >= 4) & (stuck[lay] > 0.55 * both[lay])
+            bar = cv2.morphologyEx(rate.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 41), np.uint8))
+            c, _, st, _ = cv2.connectedComponentsWithStats(bar)
+            m = np.zeros((h, w), np.uint8)
+            for k in range(1, c):
+                x, y, bw, bh, a = st[k]
+                if a < 0.004 * h * w or a < 0.5 * bw * bh:
+                    continue
+                if y + bh > h - 16 and bw > 0.3 * w and bh < 0.2 * h:
+                    m[y:, :] = 1
+                elif y < 12 and bw > 0.3 * w and bh < 0.2 * h:
+                    m[: y + bh, :] = 1
+                elif (x < 12 or x + bw > w - 12) and bh > 0.3 * h and bw < 0.2 * w:
+                    m[:, (0 if x < 12 else x) : (x + bw if x < 12 else w)] = 1
+            if m.any():
+                bars[lay] = m
+        z = zones.get(lay)
+        if z is not None and z.any():
+            zs = cv2.resize(z.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
+            box = _card(miss[lay], seen[lay], zs)
+            if box:
+                cards[lay] = box
+    h, w = next(iter(F)).g.shape if F else (1, 1)
+    for lay, z in zones.items():
+        full = np.zeros((h, w), np.uint8)
+        # a stretch without scrolling can't prove anything by itself; a neighbour with the same arrangement can
+        near = sorted((k for k in {*cards, *bars} if k == lay or (z.any() and zones[k].any() and _same_place(z, zones[k]))), key=lambda k: abs(k - lay))
+        card = next((cards[k] for k in near if k in cards and (k == lay or not _writing_in(cards[k], lay, F, runs, z))), None)
+        bar = next((bars[k] for k in near if k in bars), None)
+        if card:
+            full[card[1] : card[3], card[0] : card[2]] = 1
+        if bar is not None:
+            full |= bar
+        if full.any():
+            full = cv2.dilate(full, np.ones((3, 3), np.uint8))
+            out[lay] = cv2.resize(full, (W, H), interpolation=cv2.INTER_NEAREST) > 0
+    return out
