@@ -347,3 +347,17 @@ def hidden_boxes(edges: list[Edge], F: list[Feat], runs: list[Run], zones: dict[
             full = cv2.dilate(full, np.ones((3, 3), np.uint8))
             out[lay] = cv2.resize(full, (W, H), interpolation=cv2.INTER_NEAREST) > 0
     return out
+
+
+def _writing_in(box: tuple[int, int, int, int], lay: int, F: list[Feat], runs: list[Run], zone: np.ndarray) -> bool:
+    """Slides of this stretch show writing inside the box, next to the presenter. Then nothing opaque can be there."""
+    r = (slice(box[1], box[3]), slice(box[0], box[2]))
+    mine = [F[q.id] for q in runs if q.layout == lay and q.steady]
+    if not mine:
+        return False
+    h, w = mine[0].g.shape
+    free = cv2.dilate(cv2.resize(zone.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST), np.ones((w // 40,) * 2, np.uint8))[r] == 0
+    if free.sum() < 0.04 * free.size:  # the presenter fills the box; their outline proves nothing
+        free = np.ones_like(free)
+    hits = [((f.ink[r] > 0) & free).sum() > 0.03 * max(1, ((f.ok[r] > 0) & free).sum()) for f in mine]
+    return sum(hits) >= max(1, 0.25 * len(hits))
