@@ -361,3 +361,7 @@ def _writing_in(box: tuple[int, int, int, int], lay: int, F: list[Feat], runs: l
         free = np.ones_like(free)
     hits = [((f.ink[r] > 0) & free).sum() > 0.03 * max(1, ((f.ok[r] > 0) & free).sum()) for f in mine]
     return sum(hits) >= max(1, 0.25 * len(hits))
+
+
+def _same_place(a: np.ndarray, b: np.ndarray) -> bool:
+    return bool((a & b).sum() > 0.7 * min(a.sum(), b.sum()) and 0.35 < a.sum() / b.sum() < 2.9)
