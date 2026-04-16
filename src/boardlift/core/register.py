@@ -365,3 +365,7 @@ def _writing_in(box: tuple[int, int, int, int], lay: int, F: list[Feat], runs: l
 
 def _same_place(a: np.ndarray, b: np.ndarray) -> bool:
     return bool((a & b).sum() > 0.7 * min(a.sum(), b.sum()) and 0.35 < a.sum() / b.sum() < 2.9)
+
+
+def _aff(s: float, t: np.ndarray, f: float) -> np.ndarray:
+    return np.float32([[s, 0, t[0] / f], [0, s, t[1] / f]])
