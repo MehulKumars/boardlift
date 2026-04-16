@@ -369,3 +369,33 @@ def _same_place(a: np.ndarray, b: np.ndarray) -> bool:
 
 def _aff(s: float, t: np.ndarray, f: float) -> np.ndarray:
     return np.float32([[s, 0, t[0] / f], [0, s, t[1] / f]])
+
+
+def _card(miss: np.ndarray, seen: np.ndarray, zone: np.ndarray) -> tuple[int, int, int, int] | None:
+    """The rectangle around the presenter in which text goes missing."""
+    h, w = miss.shape
+    ys, xs = np.where(zone)
+    x0, y0, x1, y1 = int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
+    g = int(0.16 * w)
+    X0, Y0, X1, Y1 = max(0, x0 - g), max(0, y0 - g), min(w, x1 + g), min(h, y1 + g)
+    m, s = cv2.blur(miss, (5, 5))[Y0:Y1, X0:X1], cv2.blur(seen, (5, 5))[Y0:Y1, X0:X1]
+    gone = (s > 0.12) & (m > 0.72 * s) & (miss[Y0:Y1, X0:X1] >= 2)
+    inside = ~zone[Y0:Y1, X0:X1]
+    if (gone & inside).sum() < 0.0007 * h * w:
+        return None
+    n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx((gone | zone[Y0:Y1, X0:X1]).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((21, 21), np.uint8)))
+    k = np.bincount(lab[zone[Y0:Y1, X0:X1]], minlength=n)
+    k[0] = 0
+    if not k.any():
+        return None
+    x, y, bw, bh, _ = st[int(k.argmax())]
+    a = (X0 + int(x), Y0 + int(y), X0 + int(x + bw), Y0 + int(y + bh))
+    # text that is visible inside the rectangle proves there is no card
+    r = (slice(a[1], a[3]), slice(a[0], a[2]))
+    out = ~zone[r]
+    total, lost = (seen[r] * out).sum(), (miss[r] * out).sum()
+    if total < 20 or lost < 0.6 * total:
+        return None
+    # snap to the picture edge it sits on
+    x0, y0, x1, y1 = a
+    return (0 if x0 < 0.03 * w else x0), (0 if y0 < 0.03 * h else y0), (w if x1 > 0.97 * w else x1), (h if y1 > 0.97 * h else y1)
