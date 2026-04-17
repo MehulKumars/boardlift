@@ -6,3 +6,16 @@ from boardlift.core.job import Cancelled, Job
 from boardlift.core.model import Options, Page, Store, pretty, slug
 
 
+def test_stats_match_numpy():
+    r = np.random.default_rng(1)
+    part, hide = r.integers(0, 256, (7, 70, 40, 3), np.uint8), r.random((7, 70, 40)) < 0.4
+    hide[:, 3, 3] = True
+    med, lo, hi = views._stats(part, hide)
+    p = part.astype(float)
+    p[hide] = np.nan
+    ok = ~hide.all(0)
+    assert (lo[ok] == np.nanmin(p, 0)[ok]).all()
+    assert (hi[ok] == np.nanmax(p, 0)[ok]).all()
+    odd = ok & ((~hide).sum(0) % 2 == 1)
+    assert (med[odd] == np.nanmedian(p, 0)[odd]).all()
+    assert (med[3, 3] == 255).all()
