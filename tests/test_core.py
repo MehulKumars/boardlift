@@ -19,3 +19,8 @@ def test_stats_match_numpy():
     odd = ok & ((~hide).sum(0) % 2 == 1)
     assert (med[odd] == np.nanmedian(p, 0)[odd]).all()
     assert (med[3, 3] == 255).all()
+
+
+def edge(i, j, s, t, n=60, inl=60):
+    p = np.random.default_rng(i * 7 + j).random((n, 2)) * (1800, 1000) + 40
+    return register.Edge(i, j, inl, s, np.array(t, float), 0.97, 0.95, 0.6, p, p * s + t)
