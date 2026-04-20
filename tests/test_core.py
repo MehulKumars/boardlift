@@ -24,3 +24,7 @@ def test_stats_match_numpy():
 def edge(i, j, s, t, n=60, inl=60):
     p = np.random.default_rng(i * 7 + j).random((n, 2)) * (1800, 1000) + 40
     return register.Edge(i, j, inl, s, np.array(t, float), 0.97, 0.95, 0.6, p, p * s + t)
+
+
+def runs(n):
+    return [segment.Run(i, i, i + 3, i, i + 3) for i in range(n)]
