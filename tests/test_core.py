@@ -37,3 +37,10 @@ def test_views_of_one_board_are_placed_exactly():
     for e in E[:2]:
         a, c = b[0].views.index(e.i), b[0].views.index(e.j)
         assert np.abs((e.p * b[0].s[a] + b[0].t[a]) - (e.q * b[0].s[c] + b[0].t[c])).max() < 0.5
+
+
+def test_one_wrong_match_does_not_bend_a_board():
+    good = [edge(0, 1, 1.0, (0, -200), inl=90), edge(0, 2, 1.0, (0, -420), inl=90), edge(1, 2, 1.0, (0, -220), inl=90)]
+    b = register.group(3, runs(3), [*good, edge(0, 2, 1.9, (500, 300), inl=25)], (1920, 1080))
+    assert len(b) == 1
+    assert np.allclose(b[0].s / b[0].s[0], 1, atol=0.02)
