@@ -28,3 +28,12 @@ def edge(i, j, s, t, n=60, inl=60):
 
 def runs(n):
     return [segment.Run(i, i, i + 3, i, i + 3) for i in range(n)]
+
+
+def test_views_of_one_board_are_placed_exactly():
+    E = [edge(0, 1, 2.0, (-300, -100)), edge(1, 2, 0.5, (40, 30)), edge(3, 4, 1.0, (0, -400))]
+    b = register.group(5, runs(5), E, (1920, 1080))
+    assert [x.views for x in b] == [[0, 1, 2], [3, 4]]
+    for e in E[:2]:
+        a, c = b[0].views.index(e.i), b[0].views.index(e.j)
+        assert np.abs((e.p * b[0].s[a] + b[0].t[a]) - (e.q * b[0].s[c] + b[0].t[c])).max() < 0.5
