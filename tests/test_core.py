@@ -44,3 +44,8 @@ def test_one_wrong_match_does_not_bend_a_board():
     b = register.group(3, runs(3), [*good, edge(0, 2, 1.9, (500, 300), inl=25)], (1920, 1080))
     assert len(b) == 1
     assert np.allclose(b[0].s / b[0].s[0], 1, atol=0.02)
+
+
+def test_visits_join_short_gaps():
+    assert pipeline._visits([(0, 10), (12, 20), (100, 130)]) == [[0, 20], [100, 130]]
+    assert pipeline._main([[5, 6], [400, 900]]) == 400  # a glimpse in the introduction doesn't decide the order
