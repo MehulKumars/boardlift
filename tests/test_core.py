@@ -49,3 +49,10 @@ def test_one_wrong_match_does_not_bend_a_board():
 def test_visits_join_short_gaps():
     assert pipeline._visits([(0, 10), (12, 20), (100, 130)]) == [[0, 20], [100, 130]]
     assert pipeline._main([[5, 6], [400, 900]]) == 400  # a glimpse in the introduction doesn't decide the order
+
+
+def test_stretches_cover_the_time_evenly():
+    s = views._stretches(100, 700, 60)
+    assert len(s) == 12
+    assert all(100 <= a < b <= 700 for a, b in s)
+    assert views._stretches(0, 20, 60) == [(0, 20)]
