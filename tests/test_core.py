@@ -56,3 +56,20 @@ def test_stretches_cover_the_time_evenly():
     assert len(s) == 12
     assert all(100 <= a < b <= 700 for a, b in s)
     assert views._stretches(0, 20, 60) == [(0, 20)]
+
+
+def lecture(n=80, cam=None, bar=False):
+    """Small grey frames: a new slide every four samples, perhaps a webcam picture in the corner."""
+    r = np.random.default_rng(3)
+    f = np.full((n, 270, 480), 250, np.uint8)
+    wall = r.integers(90, 150, (60, 80)).astype(np.uint8)
+    for i in range(n):
+        k = np.random.default_rng(i // 4)
+        for y in range(20, 230, 16):
+            f[i, y : y + 5, 20 : 20 + int(k.integers(100, 400))] = 40
+        if cam and cam[0] <= i < cam[1]:
+            f[i, 200:260, 400:480] = wall
+            f[i, 222:260, 425 + i % 3 : 455 + i % 3] = 30 + 20 * (i % 2)
+        if bar:
+            f[i, 260:] = 25
+    return f
