@@ -82,3 +82,9 @@ def test_a_webcam_picture_is_found_with_its_start_and_end(bar):
     assert abs(s - 24) <= 1
     assert abs(e - 69) <= 1
     assert np.abs(np.array(box) - (400, 200, 480, 260)).max() <= 8
+
+
+def test_slides_without_a_webcam_give_none():
+    assert segment.find_cams(lecture(), Job()) == []
+    assert segment.find_cams(lecture(bar=True), Job()) == []
+    assert segment.find_cams(np.full((50, 270, 480), 250, np.uint8), Job()) == []
