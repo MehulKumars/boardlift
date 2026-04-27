@@ -73,3 +73,12 @@ def lecture(n=80, cam=None, bar=False):
         if bar:
             f[i, 260:] = 25
     return f
+
+
+@pytest.mark.parametrize("bar", [False, True])
+def test_a_webcam_picture_is_found_with_its_start_and_end(bar):
+    (s, e, box), *more = segment.find_cams(lecture(cam=(24, 70), bar=bar), Job())
+    assert not more
+    assert abs(s - 24) <= 1
+    assert abs(e - 69) <= 1
+    assert np.abs(np.array(box) - (400, 200, 480, 260)).max() <= 8
