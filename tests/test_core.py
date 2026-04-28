@@ -92,3 +92,9 @@ def test_slides_without_a_webcam_give_none():
 
 def line(text, y=10, h=20):
     return [ocr.Word(w, 10 + i * 50, y, 45, h) for i, w in enumerate(text.split())]
+
+
+def test_titles():
+    body = [line("the crust is broken into large pieces that move slowly", 200 + i * 30, 12) for i in range(4)]
+    assert ocr.title([line("2. Three kinds of plate boundary", 12, 26), *body], 900, 500) == "2. Three kinds of plate boundary"
+    assert ocr.title([line("UNION BUDGET OF INDIA", 12, 26), *body], 900, 500) == "Union Budget of India"
