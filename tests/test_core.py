@@ -88,3 +88,7 @@ def test_slides_without_a_webcam_give_none():
     assert segment.find_cams(lecture(), Job()) == []
     assert segment.find_cams(lecture(bar=True), Job()) == []
     assert segment.find_cams(np.full((50, 270, 480), 250, np.uint8), Job()) == []
+
+
+def line(text, y=10, h=20):
+    return [ocr.Word(w, 10 + i * 50, y, 45, h) for i, w in enumerate(text.split())]
