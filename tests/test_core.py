@@ -104,3 +104,8 @@ def test_misread_handwriting_gives_no_title():
     junk = [line("Cnmoss VaLue Mu.u;plieh pndue.&) Ac±ivity"), line("lQanh t dhoQ inbbuMenfr teuoFq")]
     assert not ocr.readable(junk)
     assert ocr.title(junk, 900, 500) == ""
+
+
+@pytest.mark.parametrize("msg,want", [("ERROR: [youtube] Private video. Sign in", "private"), ("Sign in to confirm you're not a bot", "sign-in"), ("<urlopen error timed out>", "internet"), ("HTTP Error 403: Forbidden", "refused")])
+def test_download_errors_are_explained(msg, want):
+    assert want in media._explain(msg)
