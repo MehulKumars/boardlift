@@ -98,3 +98,9 @@ def test_titles():
     body = [line("the crust is broken into large pieces that move slowly", 200 + i * 30, 12) for i in range(4)]
     assert ocr.title([line("2. Three kinds of plate boundary", 12, 26), *body], 900, 500) == "2. Three kinds of plate boundary"
     assert ocr.title([line("UNION BUDGET OF INDIA", 12, 26), *body], 900, 500) == "Union Budget of India"
+
+
+def test_misread_handwriting_gives_no_title():
+    junk = [line("Cnmoss VaLue Mu.u;plieh pndue.&) Ac±ivity"), line("lQanh t dhoQ inbbuMenfr teuoFq")]
+    assert not ocr.readable(junk)
+    assert ocr.title(junk, 900, 500) == ""
