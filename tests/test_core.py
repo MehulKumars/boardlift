@@ -109,3 +109,11 @@ def test_misread_handwriting_gives_no_title():
 @pytest.mark.parametrize("msg,want", [("ERROR: [youtube] Private video. Sign in", "private"), ("Sign in to confirm you're not a bot", "sign-in"), ("<urlopen error timed out>", "internet"), ("HTTP Error 403: Forbidden", "refused")])
 def test_download_errors_are_explained(msg, want):
     assert want in media._explain(msg)
+
+
+def test_job_map_keeps_order_and_cancels():
+    j = Job()
+    assert j.map(lambda x: x * 2, range(50)) == list(range(0, 100, 2))
+    j.cancel()
+    with pytest.raises(Cancelled):
+        j.map(lambda x: x, range(5))
