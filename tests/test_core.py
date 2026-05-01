@@ -117,3 +117,8 @@ def test_job_map_keeps_order_and_cancels():
     j.cancel()
     with pytest.raises(Cancelled):
         j.map(lambda x: x, range(5))
+
+
+def test_job_map_passes_errors_on():
+    with pytest.raises(ZeroDivisionError):
+        Job().map(lambda x: 1 // x, [1, 0, 2])
