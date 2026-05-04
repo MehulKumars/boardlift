@@ -122,3 +122,16 @@ def test_job_map_keeps_order_and_cancels():
 def test_job_map_passes_errors_on():
     with pytest.raises(ZeroDivisionError):
         Job().map(lambda x: 1 // x, [1, 0, 2])
+
+
+def test_store_survives_unknown_fields_and_bad_ids(tmp_path):
+    st = Store(tmp_path)
+    p = st.new("Läcture / one", "x.mp4", Options())
+    p.pages = [Page("p0001", "slide", "A", 1, 2, 1, "p0001.jpg", 10, 10)]
+    st.save(p)
+    f = tmp_path / p.id / "project.json"
+    f.write_text(f.read_text("utf-8").replace('"title": "A"', '"title": "A", "new_field": 1'), "utf-8")
+    assert st.load(p.id).pages[0].title == "A"
+    for bad in ("../x", "", "a/b", "C:"):
+        with pytest.raises(KeyError):
+            st.load(bad)
