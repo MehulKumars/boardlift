@@ -135,3 +135,11 @@ def test_store_survives_unknown_fields_and_bad_ids(tmp_path):
     for bad in ("../x", "", "a/b", "C:"):
         with pytest.raises(KeyError):
             st.load(bad)
+
+
+def test_names():
+    assert slug("Économie & Finance: one shot!") == "economie-finance-one-shot"
+    assert pretty("plate-tectonics_01") == "Plate tectonics 01"
+    assert Options.of({"detail": "nonsense", "x": 1}).detail == "balanced"
+    assert pdf.moment("https://youtu.be/abcdefghijk?si=1", 75.9) == "https://www.youtube.com/watch?v=abcdefghijk&t=75s"
+    assert pdf.clock(3725) == "1:02:05"
