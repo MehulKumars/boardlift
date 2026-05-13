@@ -8,3 +8,17 @@ import cv2
 import numpy as np
 
 
+@dataclass
+class Cut:
+    x0: int
+    y0: int
+    x1: int
+    y1: int
+
+    @property
+    def w(self) -> int:
+        return self.x1 - self.x0
+
+    @property
+    def h(self) -> int:
+        return self.y1 - self.y0
