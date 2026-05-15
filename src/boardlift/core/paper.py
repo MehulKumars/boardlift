@@ -22,3 +22,17 @@ class Cut:
     @property
     def h(self) -> int:
         return self.y1 - self.y0
+
+
+def strokes(im: np.ndarray, seen: np.ndarray | None = None) -> np.ndarray:
+    """Where there is writing or line art. Big pictures are judged at half size; that is plenty and four times faster."""
+    h, w = im.shape[:2]
+    if max(h, w) > 3000:
+        half = (w // 2, h // 2)
+        s = None if seen is None else cv2.resize(seen.astype(np.uint8), half, interpolation=cv2.INTER_NEAREST) > 0
+        return cv2.resize(strokes(cv2.resize(im, half, interpolation=cv2.INTER_AREA), s).astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY) if im.ndim == 3 else im
+    m = (cv2.absdiff(g, cv2.medianBlur(g, 9) if min(g.shape) > 9 else g) > 26) | (cv2.absdiff(g, cv2.GaussianBlur(g, (0, 0), 7)) > 30)
+    if seen is not None:
+        m &= cv2.erode(seen.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    return m
