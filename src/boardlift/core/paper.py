@@ -36,3 +36,15 @@ def strokes(im: np.ndarray, seen: np.ndarray | None = None) -> np.ndarray:
     if seen is not None:
         m &= cv2.erode(seen.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
     return m
+
+
+def paper_color(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
+    """The colour most of the board has."""
+    s = im[seen]
+    if len(s) == 0:
+        return np.array([255, 255, 255], np.uint8)
+    s = s[:: max(1, len(s) // 200_000)]
+    q = (s >> 3).astype(np.int32)
+    key = (q[:, 0] << 10) | (q[:, 1] << 5) | q[:, 2]
+    top = np.bincount(key).argmax()
+    return np.median(s[key == top], 0).astype(np.uint8)
