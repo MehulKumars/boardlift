@@ -70,3 +70,22 @@ def margins(im: np.ndarray, seen: np.ndarray, view: tuple[float, float] | None =
     if not cuts or max(c.w * c.h for c in cuts) < 0.3 * vw * vh:
         return np.zeros((H, W), bool)
     return cv2.resize(m.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST) > 0
+
+
+def split(im: np.ndarray, seen: np.ndarray, view: tuple[float, float] | None = None) -> list[Cut]:
+    """Finds the pages on a board, after `margins` were taken out. `view` is the size of one screen on this board."""
+    H, W = seen.shape
+    f = max(1.0, max(H, W) / 1500)
+    sw, sh = max(1, round(W / f)), max(1, round(H / f))
+    vw, vh = (view[0] / f, view[1] / f) if view else (sw, sh)
+    small = cv2.resize(im, (sw, sh), interpolation=cv2.INTER_AREA)
+    ok = cv2.resize(seen.astype(np.uint8), (sw, sh), interpolation=cv2.INTER_NEAREST) > 0
+    if not ok.any():
+        return []
+    ink = strokes(small, ok)
+    cuts = _pieces(ok & ~_gaps(small, ok, vh), ink, vw, vh)
+    if len(cuts) > 1:  # a sliver of the next page
+        big = [c for c in cuts if c.h > 0.22 * vh or c.w < 0.3 * vw]
+        cuts = big or cuts
+    out = [Cut(int(c.x0 * f), int(c.y0 * f), min(W, int(c.x1 * f) + 1), min(H, int(c.y1 * f) + 1)) for c in cuts]
+    return sorted(out, key=lambda c: (round(c.y0 / max(1, 0.25 * H)), c.x0)) if out else [Cut(0, 0, W, H)]
