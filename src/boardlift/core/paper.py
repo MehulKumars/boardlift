@@ -48,3 +48,25 @@ def paper_color(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
     key = (q[:, 0] << 10) | (q[:, 1] << 5) | q[:, 2]
     top = np.bincount(key).argmax()
     return np.median(s[key == top], 0).astype(np.uint8)
+
+
+def margins(im: np.ndarray, seen: np.ndarray, view: tuple[float, float] | None = None) -> np.ndarray:
+    """The flat grey or black area PDF viewers put around pages.
+
+    It has no writing on it and reaches the rim of what we know of the board, which is how it differs from a dark box
+    on a slide.
+    """
+    H, W = seen.shape
+    f = max(1.0, max(H, W) / 1500)
+    size = (max(1, round(W / f)), max(1, round(H / f)))
+    vw, vh = (view[0] / f, view[1] / f) if view else size
+    small = cv2.resize(im, size, interpolation=cv2.INTER_AREA)
+    ok = cv2.resize(seen.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST) > 0
+    m = _margin(small, ok)
+    if not m.any():
+        return np.zeros((H, W), bool)
+    # pages are big. If only small pieces are left, these weren't margins but the background between panels
+    cuts = _pieces(ok & ~m, strokes(small, ok), vw, vh)
+    if not cuts or max(c.w * c.h for c in cuts) < 0.3 * vw * vh:
+        return np.zeros((H, W), bool)
+    return cv2.resize(m.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST) > 0
