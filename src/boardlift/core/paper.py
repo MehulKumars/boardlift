@@ -154,3 +154,31 @@ def _margin(im: np.ndarray, ok: np.ndarray) -> np.ndarray:
         return out
     grown = cv2.dilate(out.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
     return grown & ok
+
+
+def _gaps(im: np.ndarray, known: np.ndarray, vh: float) -> np.ndarray:
+    """Thin dark lines right across a page: where one page of a document ends and the next begins."""
+    out = np.zeros(known.shape, bool)
+    if not known.any():
+        return out
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.int16)
+    paper = int(paper_color(im, known).astype(int).sum() // 3)
+    dark = (np.abs(g - paper) > 110) & (im.max(2).astype(np.int16) - im.min(2) < 40) & known
+    d, k = dark.sum(1), known.sum(1)
+    line = (d > 0.9 * k) & (k > 0.3 * known.shape[1])
+    i, n = 0, len(line)
+    while i < n:
+        if not line[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and line[j]:
+            j += 1
+        # paper has to start again right away; a title bar with white text on it is dark for longer
+        next_to = [d[q] / k[q] for q in (i - 3, j + 2) if 0 <= q < n and k[q]]
+        # a gap runs across everything we know. A time line ends before the page does, a title bar has white letters
+        share = d[i:j] / k[i:j]
+        if 2 <= j - i <= max(4, 0.08 * vh) and all(x < 0.4 for x in next_to) and (share.min() if j - i > 0.035 * vh else share.max()) > 0.97:
+            out[max(0, i - 2) : j + 2] = True
+        i = j
+    return out
