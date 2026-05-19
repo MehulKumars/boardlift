@@ -89,3 +89,29 @@ def split(im: np.ndarray, seen: np.ndarray, view: tuple[float, float] | None = N
         cuts = big or cuts
     out = [Cut(int(c.x0 * f), int(c.y0 * f), min(W, int(c.x1 * f) + 1), min(H, int(c.y1 * f) + 1)) for c in cuts]
     return sorted(out, key=lambda c: (round(c.y0 / max(1, 0.25 * H)), c.x0)) if out else [Cut(0, 0, W, H)]
+
+
+def _pieces(page: np.ndarray, ink: np.ndarray, vw: float, vh: float) -> list[Cut]:
+    page = cv2.morphologyEx(page.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(page, connectivity=4)
+    marks = np.bincount(lab.ravel(), weights=ink.ravel(), minlength=n)
+    cuts = [Cut(int(x), int(y), int(x + w), int(y + h)) for k, (x, y, w, h, a) in enumerate(st) if k and a > 0.006 * vw * vh and marks[k] >= max(30, 0.0004 * a)]
+    # the last lines of a page that was never shown in full belong to what is written below them
+    cuts.sort(key=lambda c: c.y0)
+    i = 0
+    while i < len(cuts):
+        c = cuts[i]
+        if c.h < 0.34 * vh:
+            near = [d for d in cuts if d is not c and min(c.x1, d.x1) - max(c.x0, d.x0) > 0.3 * min(c.w, d.w) and max(d.y0 - c.y1, c.y0 - d.y1) < 0.05 * vh]
+            if near:
+                d = min(near, key=lambda d: d.h)
+                if d.h < 0.75 * vh:
+                    d.x0, d.y0, d.x1, d.y1 = min(c.x0, d.x0), min(c.y0, d.y0), max(c.x1, d.x1), max(c.y1, d.y1)
+                    cuts.pop(i)
+                    i = 0
+                    continue
+                if c.h < 0.12 * vh:
+                    cuts.pop(i)
+                    continue
+        i += 1
+    return cuts
