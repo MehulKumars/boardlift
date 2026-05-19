@@ -115,3 +115,42 @@ def _pieces(page: np.ndarray, ink: np.ndarray, vw: float, vh: float) -> list[Cut
                     continue
         i += 1
     return cuts
+
+
+def _margin(im: np.ndarray, ok: np.ndarray) -> np.ndarray:
+    h, w = ok.shape
+    out = np.zeros((h, w), bool)
+    # only the outer edge counts: the hole left by a webcam picture is no edge of the screen
+    ys, xs = np.where(ok.any(1))[0], np.where(ok.any(0))[0]
+    if not len(ys):
+        return out
+    rim = np.zeros((h, w), bool)
+    rim[ys[0] : ys[0] + 4], rim[ys[-1] - 3 : ys[-1] + 1], rim[:, xs[0] : xs[0] + 4], rim[:, xs[-1] - 3 : xs[-1] + 1] = True, True, True, True
+    flat = (cv2.absdiff(im, cv2.blur(im, (3, 3))).max(2) < 5) & ok
+    rest = flat & rim & (im.min(2) < 242)  # white is paper, never a margin
+    paper = paper_color(im, ok).astype(np.int16)
+    if paper.sum() < 330 and np.median(im[ok]) < 110:  # a dark board, not a light page in a dark viewer
+        rest &= np.abs(im.astype(np.int16) - paper).max(2) > 12
+    if rest.sum() < 0.04 * (h + w):
+        return out
+    c = paper_color(im, rest).astype(np.int16)
+    if int(c.max() - c.min()) > 16 or c.max() > 238:  # margins are grey; coloured or nearly white areas belong to a slide
+        return out
+    m = (np.abs(im.astype(np.int16) - c).max(2) < 10) & ok
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=4)
+    hit = np.bincount(lab[rim & m], minlength=n)
+    marks = _letters(im, ok)
+    for k in range(1, n):
+        _x, _y, bw, bh, a = st[k]
+        band = (bw > 0.5 * w and bh < 0.12 * h) or (bh > 0.5 * h and bw < 0.2 * w)
+        if not ((a > 0.004 * h * w and hit[k] > 0.2 * max(bw, bh)) or (band and a > 0.6 * bw * bh and hit[k] > 2)):
+            continue
+        part = lab == k
+        around = cv2.dilate(part.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+        if sum(around[my, mx] for my, mx in marks) > 5 + a / 40000:  # there is writing on it
+            continue
+        out |= part
+    if not out.any():
+        return out
+    grown = cv2.dilate(out.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    return grown & ok
