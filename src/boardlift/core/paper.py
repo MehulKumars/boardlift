@@ -193,3 +193,42 @@ def _letters(im: np.ndarray, ok: np.ndarray) -> list[tuple[int, int]]:
         if 3 <= bh <= 0.05 * h and bw <= 0.2 * w and a >= 6:
             out.append((min(h - 1, int(y + bh // 2)), max(0, int(x) - 2)))
     return out
+
+
+def fill(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
+    """Continues the slide's own background under covered areas, row by row, so coloured panels keep straight edges."""
+    if seen.all():
+        return im
+    h, w = seen.shape
+    k = 8
+    gh, gw = h // k + 1, w // k + 1
+    pad = cv2.copyMakeBorder(im, 0, gh * k - h, 0, gw * k - w, cv2.BORDER_REPLICATE)
+    ap = cv2.copyMakeBorder(seen.astype(np.uint8), 0, gh * k - h, 0, gw * k - w, cv2.BORDER_REPLICATE) > 0
+    c = pad.reshape(gh, k, gw, k, 3).transpose(0, 2, 1, 3, 4).reshape(gh, gw, k * k, 3)
+    m = ap.reshape(gh, k, gw, k).transpose(0, 2, 1, 3).reshape(gh, gw, k * k)
+    paper = paper_color(im, seen)
+    light = int(paper.astype(int).sum()) > 330
+    lum = c.astype(np.int32).sum(3)
+    pick = np.where(m, lum, -1).argmax(2) if light else np.where(m, lum, 1 << 20).argmin(2)
+    s = np.take_along_axis(c, pick[:, :, None, None], 2)[:, :, 0].copy()
+    s = cv2.medianBlur(s.astype(np.uint8), 9) if min(gh, gw) > 9 else s.astype(np.uint8)
+    hole = cv2.dilate((m.mean(2) <= 0.9).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    f = s.copy()
+    for y in range(gh):
+        bad = np.where(hole[y])[0]
+        if len(bad) == 0:
+            continue
+        good = np.where(~hole[y])[0]
+        if len(good) == 0:
+            f[y] = paper
+            continue
+        p = np.searchsorted(good, bad)
+        left = np.where((p > 0)[:, None], s[y][good[np.maximum(p - 1, 0)]], paper)
+        right = np.where((p < len(good))[:, None], s[y][good[np.minimum(p, len(good) - 1)]], paper)
+        same = np.abs(left.astype(np.int16) - right).max(1) < 14
+        near = np.abs(left.astype(np.int16) - paper).sum(1) <= np.abs(right.astype(np.int16) - paper).sum(1)
+        f[y][bad] = np.where(same[:, None], left, np.where(near[:, None], left, right))
+    up = cv2.resize(f, (gw * k, gh * k), interpolation=cv2.INTER_NEAREST)[:h, :w]
+    soft = cv2.GaussianBlur((~seen).astype(np.float32), (0, 0), 1.2)[..., None]
+    soft[~seen] = 1
+    return (im * (1 - soft) + up * soft).astype(np.uint8)
