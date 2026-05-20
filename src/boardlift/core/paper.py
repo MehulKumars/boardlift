@@ -182,3 +182,14 @@ def _gaps(im: np.ndarray, known: np.ndarray, vh: float) -> np.ndarray:
             out[max(0, i - 2) : j + 2] = True
         i = j
     return out
+
+
+def _letters(im: np.ndarray, ok: np.ndarray) -> list[tuple[int, int]]:
+    """Positions just outside every small stroke, e.g. next to each letter."""
+    _n, _, st, _ = cv2.connectedComponentsWithStats(strokes(im, ok).astype(np.uint8))
+    h, w = ok.shape
+    out = []
+    for x, y, bw, bh, a in st[1:]:
+        if 3 <= bh <= 0.05 * h and bw <= 0.2 * w and a >= 6:
+            out.append((min(h - 1, int(y + bh // 2)), max(0, int(x) - 2)))
+    return out
