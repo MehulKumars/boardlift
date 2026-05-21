@@ -232,3 +232,11 @@ def fill(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
     soft = cv2.GaussianBlur((~seen).astype(np.float32), (0, 0), 1.2)[..., None]
     soft[~seen] = 1
     return (im * (1 - soft) + up * soft).astype(np.uint8)
+
+
+def whiten(im: np.ndarray) -> np.ndarray:
+    """Video noise on white paper becomes plain white: cleaner print, smaller file."""
+    w = (im.min(2) >= 246) & (im.max(2).astype(np.int16) - im.min(2) < 8)
+    out = im.copy()
+    out[w] = 255
+    return out
