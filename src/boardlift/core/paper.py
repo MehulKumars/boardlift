@@ -285,3 +285,38 @@ def trim(im: np.ndarray, seen: np.ndarray, pad: float = 0.014) -> Cut:
         return Cut(0, 0, w, h)
     p = int(pad * max(w, 800))
     return Cut(max(0, min(q[0] for q in b) - p), max(0, min(q[1] for q in b) - p), min(w, max(q[0] + q[2] for q in b) + p), min(h, max(q[1] + q[3] for q in b) + p))
+
+
+def cut_text(im: np.ndarray, seen: np.ndarray) -> tuple[float, list[tuple[int, int, int, int]]]:
+    """Does writing run into a covered area? Returns a score (0 = nothing cut) and where.
+
+    A covered patch of empty paper is harmless. Text that stops right at its rim is not.
+    """
+    h, w = seen.shape
+    hole = (~seen).astype(np.uint8)
+    rim = max(8, int(0.014 * w))  # text may run off the side of the picture; nobody is hiding that
+    hole[:rim], hole[-rim:], hole[:, :rim], hole[:, -rim:] = 0, 0, 0, 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats(hole)
+    if n == 1:
+        return 0.0, []
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+    ink = (cv2.absdiff(g, cv2.GaussianBlur(g, (0, 0), max(3, w / 270))) > 34) & (cv2.erode(seen.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+    spots, score = [], 0.0
+    for k in range(1, n):
+        x, _y, bw, bh, a = st[k]
+        if a < 0.00025 * h * w or min(bw, bh) < 0.005 * w:
+            continue
+        part = (lab == k).astype(np.uint8)
+        ring = (cv2.dilate(part, np.ones((2 * (w // 240) + 3,) * 2, np.uint8)) > 0) & seen
+        # only count strokes left and right of the hole: lines of text run sideways
+        side = (np.roll(part, w // 200, 1) | np.roll(part, -(w // 200), 1)) > 0
+        hit = ring & ink & side
+        rows = np.where(hit.any(1))[0]
+        if len(rows) < max(4, h // 160):
+            continue
+        lines = 1 + int((np.diff(rows) > max(3, h // 130)).sum())
+        long = len(rows) / h
+        score += long
+        spots.append((int(max(0, x)), int(rows.min()), int(min(w, x + bw)), int(rows.max()) + 1))
+        score += 0.004 * lines
+    return float(score), spots
