@@ -240,3 +240,33 @@ def whiten(im: np.ndarray) -> np.ndarray:
     out = im.copy()
     out[w] = 255
     return out
+
+
+def clean_rim(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
+    """Drops leftovers of page gaps and frames that touch the border of a cut. Only thin grey lines qualify;
+    a title bar at the top of a slide is thicker, or coloured."""
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.int16)
+    paper = int(paper_color(im, seen).astype(int).sum() // 3)
+    grey = im.max(2).astype(np.int16) - im.min(2) < 40
+    off = np.abs(g - paper) * grey
+    out = seen.copy()
+    h, w = g.shape
+    for axis, size, other in ((0, h, w), (1, w, h)):
+        span = max(3, int(0.02 * size))
+        for back in (False, True):
+            bad = []
+            for q in range(min(size, 2 * span)):
+                i = size - 1 - q if back else q
+                v = off[i][out[i]] if axis == 0 else off[:, i][out[:, i]]
+                if len(v) > 0.25 * other and ((v > 110).mean() > 0.6 or (axis == 1 and (v > 28).mean() > 0.85)):
+                    bad.append(i)
+            last = min(size, 2 * span) - 1
+            if not bad or len(bad) > span or (size - 1 - last if back else last) in bad:
+                continue
+            for i in bad:
+                part = slice(max(0, i - 2), i + 3)
+                if axis == 0:
+                    out[part] = False
+                else:
+                    out[:, part] = False
+    return out
