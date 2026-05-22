@@ -270,3 +270,18 @@ def clean_rim(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
                 else:
                     out[:, part] = False
     return out
+
+
+def trim(im: np.ndarray, seen: np.ndarray, pad: float = 0.014) -> Cut:
+    """The part with something on it, plus a little air."""
+    h, w = seen.shape
+    paper = paper_color(im, seen).astype(np.int16)
+    m = ((np.abs(im.astype(np.int16) - paper).max(2) > 26) & seen).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    n, _, st, _ = cv2.connectedComponentsWithStats(m)
+    s = w / 1920
+    b = [st[k] for k in range(1, n) if st[k][4] > 110 * s * s]
+    if not b:
+        return Cut(0, 0, w, h)
+    p = int(pad * max(w, 800))
+    return Cut(max(0, min(q[0] for q in b) - p), max(0, min(q[1] for q in b) - p), min(w, max(q[0] + q[2] for q in b) + p), min(h, max(q[1] + q[3] for q in b) + p))
