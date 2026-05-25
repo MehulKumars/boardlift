@@ -320,3 +320,8 @@ def cut_text(im: np.ndarray, seen: np.ndarray) -> tuple[float, list[tuple[int, i
         spots.append((int(max(0, x)), int(rows.min()), int(min(w, x + bw)), int(rows.max()) + 1))
         score += 0.004 * lines
     return float(score), spots
+
+
+def content(im: np.ndarray, seen: np.ndarray) -> float:
+    """Share of the page that carries strokes."""
+    return float(strokes(im, seen).mean())
