@@ -325,3 +325,38 @@ def cut_text(im: np.ndarray, seen: np.ndarray) -> tuple[float, list[tuple[int, i
 def content(im: np.ndarray, seen: np.ndarray) -> float:
     """Share of the page that carries strokes."""
     return float(strokes(im, seen).mean())
+
+
+def plates(im: np.ndarray, limit: float = 1.32) -> list[Cut]:
+    """Splits a board that is too big to read on one sheet along its emptiest gutter."""
+    h, w = im.shape[:2]
+    t = text_height(im)
+    if not t:
+        return [Cut(0, 0, w, h)]
+    # on A4 landscape (281 x 176 mm of space) letters should stay above 1.55 mm
+    max_w, max_h = 281 * t / 1.55, 176 * t / 1.55
+    out: list[Cut] = []
+
+    def go(c: Cut, depth: int) -> None:
+        over = min(max(c.w / max_w, 0.01), 9), min(max(c.h / max_h, 0.01), 9)
+        need = max(min(over[0], 9), min(over[1], 9))
+        if depth == 3 or need < limit:
+            out.append(c)
+            return
+        axis = 1 if over[0] >= over[1] else 0
+        g = _gutter(im[c.y0 : c.y1, c.x0 : c.x1], axis)
+        if g is None:
+            g = _gutter(im[c.y0 : c.y1, c.x0 : c.x1], 1 - axis)
+            axis = 1 - axis
+        if g is None:
+            out.append(c)
+            return
+        if axis == 1:
+            go(Cut(c.x0, c.y0, c.x0 + g, c.y1), depth + 1)
+            go(Cut(c.x0 + g, c.y0, c.x1, c.y1), depth + 1)
+        else:
+            go(Cut(c.x0, c.y0, c.x1, c.y0 + g), depth + 1)
+            go(Cut(c.x0, c.y0 + g, c.x1, c.y1), depth + 1)
+
+    go(Cut(0, 0, w, h), 0)
+    return out
