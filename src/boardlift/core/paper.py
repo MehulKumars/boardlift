@@ -360,3 +360,17 @@ def plates(im: np.ndarray, limit: float = 1.32) -> list[Cut]:
 
     go(Cut(0, 0, w, h), 0)
     return out
+
+
+def text_height(im: np.ndarray) -> float:
+    """Typical height of a letter in pixels."""
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+    soft = cv2.GaussianBlur(g, (0, 0), 12)
+    # only the ink side of each edge, or the gaps between letters join them into one blob
+    m = ((cv2.subtract(soft, g) if np.median(g) > 110 else cv2.subtract(g, soft)) > 40).astype(np.uint8)
+    n, _, st, _ = cv2.connectedComponentsWithStats(m)
+    if n < 20:
+        return 0.0
+    hh, ww = st[1:, 3], st[1:, 2]
+    ok = (hh >= 7) & (hh <= 120) & (ww >= 3) & (ww < hh * 4) & (st[1:, 4] > 12)
+    return float(np.percentile(hh[ok], 45)) if ok.sum() > 25 else 0.0
