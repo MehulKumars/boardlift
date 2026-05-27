@@ -374,3 +374,26 @@ def text_height(im: np.ndarray) -> float:
     hh, ww = st[1:, 3], st[1:, 2]
     ok = (hh >= 7) & (hh <= 120) & (ww >= 3) & (ww < hh * 4) & (st[1:, 4] > 12)
     return float(np.percentile(hh[ok], 45)) if ok.sum() > 25 else 0.0
+
+
+def _gutter(im: np.ndarray, axis: int) -> int | None:
+    """Middle of the widest empty stripe near the centre, or None if text would be cut."""
+    h, w = im.shape[:2]
+    m = strokes(im)
+    line = m.any(0) if axis == 1 else m.any(1)
+    size = w if axis == 1 else h
+    lo, hi = int(size * 0.25), int(size * 0.75)
+    best, i = None, lo
+    while i < hi:
+        if line[i]:
+            i += 1
+            continue
+        j = i
+        while j < hi and not line[j]:
+            j += 1
+        if j - i >= 0.012 * size:
+            score = (j - i) - 0.15 * abs((i + j) / 2 - size / 2)
+            if best is None or score > best[0]:
+                best = (score, (i + j) // 2)
+        i = j
+    return best[1] if best else None
