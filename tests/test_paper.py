@@ -14,3 +14,10 @@ def slide(w=900, h=500, bg=255, lines=8, text="Plates move a few centimetres a y
 
 def seen(im):
     return np.ones(im.shape[:2], bool)
+
+
+def test_one_slide_stays_one_page():
+    im = slide()
+    cuts = paper.split(im, seen(im))
+    assert len(cuts) == 1
+    assert cuts[0].w > 800
