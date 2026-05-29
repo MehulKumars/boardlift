@@ -21,3 +21,16 @@ def test_one_slide_stays_one_page():
     cuts = paper.split(im, seen(im))
     assert len(cuts) == 1
     assert cuts[0].w > 800
+
+
+def test_viewer_margins_are_removed_and_pages_separated():
+    a, b = slide(), slide(text="Second page of the same document")
+    gap = np.full((14, 900, 3), 30, np.uint8)
+    doc = cv2.copyMakeBorder(np.vstack([a, gap, b]), 0, 0, 160, 160, cv2.BORDER_CONSTANT, value=(34, 28, 24))
+    ok = seen(doc)
+    m = paper.margins(doc, ok, (1220, 500))
+    assert m[:, :150].all()
+    assert not m[20:480, 200:1000].any()
+    cuts = paper.split(doc, ok & ~m, (1220, 500))
+    assert len(cuts) == 2
+    assert all(abs(c.x0 - 160) < 12 and abs(c.x1 - 1060) < 12 for c in cuts)
