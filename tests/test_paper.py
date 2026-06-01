@@ -44,3 +44,14 @@ def test_dark_title_bar_is_not_a_page_gap():
     assert len(cuts) == 1
     assert cuts[0].y0 == 0
     assert paper.clean_rim(im, seen(im))[15:55, 100:800].all()
+
+
+def test_coloured_panels_are_not_split_into_pages():
+    im = np.full((700, 1200, 3), 255, np.uint8)
+    for i, c in enumerate(((216, 236, 252), (220, 242, 226), (250, 236, 218), (214, 240, 252))):
+        x, y = 30 + (i % 2) * 590, 30 + (i // 2) * 330
+        im[y : y + 300, x : x + 560] = c
+        for k in range(5):
+            cv2.putText(im, "Text on a panel", (x + 20, y + 50 + k * 45), cv2.FONT_HERSHEY_SIMPLEX, 1, (20, 20, 20), 2)
+    assert not paper.margins(im, seen(im)).any()
+    assert len(paper.split(im, seen(im))) == 1
