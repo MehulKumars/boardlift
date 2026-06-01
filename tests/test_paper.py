@@ -34,3 +34,13 @@ def test_viewer_margins_are_removed_and_pages_separated():
     cuts = paper.split(doc, ok & ~m, (1220, 500))
     assert len(cuts) == 2
     assert all(abs(c.x0 - 160) < 12 and abs(c.x1 - 1060) < 12 for c in cuts)
+
+
+def test_dark_title_bar_is_not_a_page_gap():
+    im = slide()
+    im[10:60, 30:870] = (60, 84, 60)
+    cv2.putText(im, "Three kinds of plate boundary", (50, 46), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 2)
+    cuts = paper.split(im, seen(im))
+    assert len(cuts) == 1
+    assert cuts[0].y0 == 0
+    assert paper.clean_rim(im, seen(im))[15:55, 100:800].all()
