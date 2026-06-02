@@ -55,3 +55,12 @@ def test_coloured_panels_are_not_split_into_pages():
             cv2.putText(im, "Text on a panel", (x + 20, y + 50 + k * 45), cv2.FONT_HERSHEY_SIMPLEX, 1, (20, 20, 20), 2)
     assert not paper.margins(im, seen(im)).any()
     assert len(paper.split(im, seen(im))) == 1
+
+
+def test_a_thick_gap_splits_and_a_time_line_does_not():
+    gap = np.full((36, 900, 3), (52, 44, 40), np.uint8)
+    doc = np.vstack([slide(), gap, slide(text="The next slide comes into view")])
+    assert len(paper.split(doc, seen(doc), (900, 1000))) == 2
+    im = slide()
+    im[240:243, 20:880] = (90, 60, 92)
+    assert len(paper.split(im, seen(im))) == 1
