@@ -64,3 +64,10 @@ def test_a_thick_gap_splits_and_a_time_line_does_not():
     im = slide()
     im[240:243, 20:880] = (90, 60, 92)
     assert len(paper.split(im, seen(im))) == 1
+
+
+def test_a_cream_background_is_no_margin():
+    im = np.full((720, 1280, 3), (238, 248, 252), np.uint8)
+    cv2.circle(im, (640, 380), 260, (170, 150, 60), -1)
+    cv2.putText(im, "Sustainable Development", (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (0, 0, 0), 3)
+    assert not paper.margins(im, seen(im)).any()
