@@ -71,3 +71,13 @@ def test_a_cream_background_is_no_margin():
     cv2.circle(im, (640, 380), 260, (170, 150, 60), -1)
     cv2.putText(im, "Sustainable Development", (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (0, 0, 0), 3)
     assert not paper.margins(im, seen(im)).any()
+
+
+def test_a_light_panel_next_to_the_webcam_is_no_margin():
+    im = slide(1280, 720)
+    im[290:690, 40:610] = (247, 240, 244)
+    for k in range(7):
+        cv2.putText(im, "Matching rock layers on both sides", (60, 330 + k * 50), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (40, 40, 40), 1, cv2.LINE_AA)
+    ok = seen(im)
+    ok[466:, :333] = False  # a webcam picture in the corner
+    assert not paper.margins(im, ok).any()
