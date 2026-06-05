@@ -81,3 +81,15 @@ def test_a_light_panel_next_to_the_webcam_is_no_margin():
     ok = seen(im)
     ok[466:, :333] = False  # a webcam picture in the corner
     assert not paper.margins(im, ok).any()
+
+
+def test_fill_continues_panels_and_leaves_visible_pixels_alone():
+    im = np.full((400, 800, 3), 255, np.uint8)
+    im[100:300, 50:750] = (200, 230, 250)
+    ok = seen(im)
+    ok[150:380, 300:420] = False
+    im[~ok] = 0
+    out = paper.fill(im, ok)
+    assert abs(out[200, 360].astype(int) - (200, 230, 250)).max() < 6
+    assert out[350, 360].min() > 248
+    assert (out[20:80, 20:200] == im[20:80, 20:200]).all()
