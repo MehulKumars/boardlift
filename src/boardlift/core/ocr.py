@@ -1,0 +1,21 @@
+"""Reads text from pages so the PDF can be searched. Uses what the PC already has: Windows OCR, or Tesseract."""
+
+from __future__ import annotations
+
+import csv
+import functools
+import io
+import re
+import shutil
+import subprocess
+import sys
+import threading
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+_lock = threading.Lock()  # the Windows engine returns nothing when two threads use it at once
+
+
