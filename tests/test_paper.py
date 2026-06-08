@@ -116,3 +116,9 @@ def test_huge_boards_are_split_at_an_empty_gutter(w, h):
     parts = paper.plates(im)
     assert len(parts) >= 2
     assert sum(p.w * p.h for p in parts) == w * h
+
+
+def test_empty_input():
+    im = np.full((100, 200, 3), 255, np.uint8)
+    assert paper.split(im, np.zeros((100, 200), bool)) == []
+    assert paper.text_height(im) == 0
