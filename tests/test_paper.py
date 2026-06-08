@@ -93,3 +93,15 @@ def test_fill_continues_panels_and_leaves_visible_pixels_alone():
     assert abs(out[200, 360].astype(int) - (200, 230, 250)).max() < 6
     assert out[350, 360].min() > 248
     assert (out[20:80, 20:200] == im[20:80, 20:200]).all()
+
+
+def test_cut_text_only_reports_covered_writing():
+    im = slide()
+    ok = seen(im)
+    assert paper.cut_text(im, ok)[0] == 0
+    ok[430:, 700:] = False  # empty corner
+    assert paper.cut_text(im, ok)[0] == 0
+    ok[150:330, 300:420] = False  # right through three lines
+    score, spots = paper.cut_text(paper.fill(im, ok), ok)
+    assert score > 0.012
+    assert len(spots) == 1
