@@ -105,3 +105,14 @@ def test_cut_text_only_reports_covered_writing():
     score, spots = paper.cut_text(paper.fill(im, ok), ok)
     assert score > 0.012
     assert len(spots) == 1
+
+
+@pytest.mark.parametrize("w,h", [(5200, 2600), (2600, 5200)])
+def test_huge_boards_are_split_at_an_empty_gutter(w, h):
+    im = np.full((h, w, 3), 255, np.uint8)
+    for y in range(80, h - 40, 60):
+        for x in (60, w // 2 + 120):
+            cv2.putText(im, "small writing on a big board", (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 2)
+    parts = paper.plates(im)
+    assert len(parts) >= 2
+    assert sum(p.w * p.h for p in parts) == w * h
