@@ -26,3 +26,17 @@ class Word:
     y: float
     w: float
     h: float
+
+
+Line = list[Word]
+
+
+@functools.cache
+def engine() -> str:
+    if sys.platform == "win32":
+        try:
+            if _windows() is not None:
+                return "windows"
+        except Exception:
+            pass
+    return "tesseract" if shutil.which("tesseract") else "none"
