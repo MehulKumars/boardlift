@@ -19,3 +19,10 @@ NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 _lock = threading.Lock()  # the Windows engine returns nothing when two threads use it at once
 
 
+@dataclass
+class Word:
+    text: str
+    x: float
+    y: float
+    w: float
+    h: float
