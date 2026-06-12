@@ -48,3 +48,17 @@ def _windows():
     from winrt.windows.media.ocr import OcrEngine
 
     return OcrEngine.try_create_from_user_profile_languages() or OcrEngine.try_create_from_language(Language("en-US"))
+
+
+def read(im: np.ndarray) -> list[Line]:
+    """Lines of words with their boxes in pixels of `im`. Empty when no engine is available."""
+    try:
+        e = engine()
+        if e == "windows":
+            with _lock:
+                return _read_windows(im)
+        if e == "tesseract":
+            return _read_tesseract(im)
+    except Exception:  # text search is a bonus; never lose a PDF over it
+        return []
+    return []
