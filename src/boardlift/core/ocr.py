@@ -40,3 +40,11 @@ def engine() -> str:
         except Exception:
             pass
     return "tesseract" if shutil.which("tesseract") else "none"
+
+
+@functools.cache
+def _windows():
+    from winrt.windows.globalization import Language
+    from winrt.windows.media.ocr import OcrEngine
+
+    return OcrEngine.try_create_from_user_profile_languages() or OcrEngine.try_create_from_language(Language("en-US"))
