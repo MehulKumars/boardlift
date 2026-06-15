@@ -62,3 +62,26 @@ def read(im: np.ndarray) -> list[Line]:
     except Exception:  # text search is a bonus; never lose a PDF over it
         return []
     return []
+
+
+def _read_windows(im: np.ndarray) -> list[Line]:
+    import asyncio
+
+    from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
+    from winrt.windows.media.ocr import OcrEngine
+    from winrt.windows.storage.streams import DataWriter
+
+    h, w = im.shape[:2]
+    f = min(1.0, OcrEngine.max_image_dimension / max(h, w))
+    if f < 1:
+        im = cv2.resize(im, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
+    a = cv2.cvtColor(im, cv2.COLOR_BGR2BGRA)
+    d = DataWriter()
+    d.write_bytes(a.tobytes())
+    bmp = SoftwareBitmap.create_copy_from_buffer(d.detach_buffer(), BitmapPixelFormat.BGRA8, a.shape[1], a.shape[0])
+
+    async def go():
+        return await _windows().recognize_async(bmp)
+
+    res = asyncio.run(go())
+    return [[Word(x.text, x.bounding_rect.x / f, x.bounding_rect.y / f, x.bounding_rect.width / f, x.bounding_rect.height / f) for x in ln.words] for ln in res.lines]
