@@ -85,3 +85,14 @@ def _read_windows(im: np.ndarray) -> list[Line]:
 
     res = asyncio.run(go())
     return [[Word(x.text, x.bounding_rect.x / f, x.bounding_rect.y / f, x.bounding_rect.width / f, x.bounding_rect.height / f) for x in ln.words] for ln in res.lines]
+
+
+def _read_tesseract(im: np.ndarray) -> list[Line]:
+    _ok, b = cv2.imencode(".png", im)
+    r = subprocess.run(["tesseract", "stdin", "stdout", "--psm", "11", "tsv"], input=b.tobytes(), capture_output=True, creationflags=NO_WINDOW, timeout=90)
+    lines: dict[tuple, Line] = {}
+    for row in csv.DictReader(io.StringIO(r.stdout.decode("utf-8", "replace")), delimiter="\t", quoting=csv.QUOTE_NONE):
+        t = (row.get("text") or "").strip()
+        if t and float(row.get("conf") or 0) > 40:
+            lines.setdefault((row["block_num"], row["par_num"], row["line_num"]), []).append(Word(t, float(row["left"]), float(row["top"]), float(row["width"]), float(row["height"])))
+    return list(lines.values())
