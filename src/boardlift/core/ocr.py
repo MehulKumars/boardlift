@@ -96,3 +96,37 @@ def _read_tesseract(im: np.ndarray) -> list[Line]:
         if t and float(row.get("conf") or 0) > 40:
             lines.setdefault((row["block_num"], row["par_num"], row["line_num"]), []).append(Word(t, float(row["left"]), float(row["top"]), float(row["width"]), float(row["height"])))
     return list(lines.values())
+
+
+def title(lines: list[Line], w: int, h: int) -> str:
+    """The most heading-like line: large and near the top."""
+    if not readable(lines):
+        return ""
+    mid = float(np.median([x.h for ln in lines for x in ln]))
+    best, top, lost = "", 0.0, 0.0
+    for ln in lines:
+        t = " ".join(x.text for x in ln).strip(_TRIM)
+        letters = sum(c.isalpha() for c in t)
+        if letters < 4 or len(t) > 70 or letters < 0.55 * len(t.replace(" ", "")):
+            continue
+        size = float(np.median([x.h for x in ln]))
+        y = min(x.y for x in ln) / h
+        words = [x.strip(_EDGE) for x in t.split() if sum(c.isalpha() for c in x) > 1]
+        # headings are larger than the text, or sit right at the top
+        if not words or not (size > 1.16 * mid or (y < 0.16 and size > 0.92 * mid)):
+            continue
+        if len(words) == 1 and (len(words[0]) < 5 or sum(c in "aeiouyAEIOUY" for c in words[0]) < 0.25 * len(words[0])):
+            continue
+        score = size / h * max(0.15, 1 - 1.5 * y) * min(1.0, 0.6 + 0.1 * len(words))
+        start = next((c for c in t if c.isalpha()), "a")
+        if start.islower() or any(_odd(x) or (len(x) > 2 and not _WORD.fullmatch(x)) for x in words):
+            lost = max(lost, score)  # the line is cut off or misread; no title is better than a wrong one
+            continue
+        if score > top:
+            best, top = t, score
+    if lost > 1.25 * top:
+        return ""
+    if best.isupper() and len(best) > 5:
+        best = " ".join(x if len(x) <= 4 and x not in _SMALL else x.capitalize() if x not in _SMALL else x.lower() for x in best.split())
+        best = best[:1].upper() + best[1:]
+    return best
