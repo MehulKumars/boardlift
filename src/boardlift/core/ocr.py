@@ -130,3 +130,11 @@ def title(lines: list[Line], w: int, h: int) -> str:
         best = " ".join(x if len(x) <= 4 and x not in _SMALL else x.capitalize() if x not in _SMALL else x.lower() for x in best.split())
         best = best[:1].upper() + best[1:]
     return best
+
+
+def readable(lines: list[Line]) -> bool:
+    """Print is read almost perfectly, handwriting comes out as a mix of odd tokens. Works without a dictionary."""
+    words = [w.text.strip(_EDGE) for ln in lines for w in ln]
+    words = [w for w in words if sum(c.isalpha() for c in w) >= 3]
+    fine = sum(bool(_WORD.fullmatch(w)) and not _odd(w) for w in words)
+    return fine >= 3 and fine / len(words) > (0.86 if len(words) > 12 else 0.75)
