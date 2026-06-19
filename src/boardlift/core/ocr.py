@@ -138,3 +138,18 @@ def readable(lines: list[Line]) -> bool:
     words = [w for w in words if sum(c.isalpha() for c in w) >= 3]
     fine = sum(bool(_WORD.fullmatch(w)) and not _odd(w) for w in words)
     return fine >= 3 and fine / len(words) > (0.86 if len(words) > 12 else 0.75)
+
+
+_EDGE = "().,:;!?-\"'" + "".join(map(chr, (0x2013, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022)))
+_TRIM = _EDGE.replace("?", "").replace("!", "").replace(")", "") + " *|_~"
+_WORD = re.compile(r"(?:[A-Z]?[a-z]+|[A-Z]+s?)(?:[-/'&](?:[A-Z]?[a-z]+|[A-Z]+))*")
+
+
+def _odd(w: str) -> bool:
+    """Capitals in the middle of a word, accents next to capitals, no vowel at all: signs of misread handwriting."""
+    a = "".join(c for c in w if c.isalpha())
+    if len(a) < 2 or a.isupper() or (a.endswith("s") and a[:-1].isupper()):
+        return False
+    if not any(c in "aeiouyAEIOUY" for c in a) and a.isascii() and len(a) > 3:
+        return True
+    return sum(c.isupper() for c in a[1:]) > 1 or (any(c.isupper() for c in a[1:]) and not a.isascii())
