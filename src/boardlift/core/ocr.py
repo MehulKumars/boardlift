@@ -153,3 +153,6 @@ def _odd(w: str) -> bool:
     if not any(c in "aeiouyAEIOUY" for c in a) and a.isascii() and len(a) > 3:
         return True
     return sum(c.isupper() for c in a[1:]) > 1 or (any(c.isupper() for c in a[1:]) and not a.isascii())
+
+
+_SMALL = {"OF", "THE", "AND", "IN", "ON", "TO", "FOR", "A", "AN", "BY", "VS", "IS", "AT", "WITH", "FROM", "OR", "AS"}
