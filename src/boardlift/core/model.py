@@ -13,3 +13,22 @@ from pathlib import Path
 from typing import Any
 
 
+@dataclass
+class Options:
+    presenter: bool = True  # remove the person in front of the board
+    recover: bool = True  # look closer for text they cover
+    erased: bool = True  # keep notes that were wiped off again
+    detail: str = "balanced"  # "fast" | "balanced" | "thorough"
+    gentle: bool = False  # low priority, few threads
+
+    @classmethod
+    def of(cls, d: dict[str, Any] | None) -> Options:
+        ok = {f.name: f.type for f in fields(cls)}
+        o = cls(**{k: v for k, v in (d or {}).items() if k in ok})
+        if o.detail not in ("fast", "balanced", "thorough"):
+            o.detail = "balanced"
+        return o
+
+    @property
+    def step(self) -> float:
+        return {"fast": 6.0, "balanced": 4.0, "thorough": 2.0}[self.detail]
