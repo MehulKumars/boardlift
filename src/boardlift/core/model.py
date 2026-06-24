@@ -32,3 +32,31 @@ class Options:
     @property
     def step(self) -> float:
         return {"fast": 6.0, "balanced": 4.0, "thorough": 2.0}[self.detail]
+
+
+@dataclass
+class Page:
+    id: str
+    kind: str  # "slide" | "erased"
+    title: str
+    t: float  # first time on screen
+    until: float
+    seconds: float
+    file: str
+    w: int
+    h: int
+    section: str = ""
+    visits: list[list[float]] = field(default_factory=list)
+    views: int = 1
+    hidden: float = 0.0  # 0 = nothing cut off
+    spots: list[list[float]] = field(default_factory=list)  # covered places, 0..1
+    recovered: int = 0  # pixels that came back from behind the presenter
+    include: bool = True
+    reason: str = ""  # why it was left out
+    note: str = ""
+    crop: list[float] | None = None  # user crop, 0..1
+    text: str = ""
+
+    @property
+    def checked(self) -> bool:
+        return self.hidden < 0.012
