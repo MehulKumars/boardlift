@@ -60,3 +60,21 @@ class Page:
     @property
     def checked(self) -> bool:
         return self.hidden < 0.012
+
+
+@dataclass
+class Project:
+    id: str
+    title: str
+    source: str
+    created: float
+    status: str = "new"  # new | working | paused | done | failed | cancelled
+    error: str = ""
+    options: Options = field(default_factory=Options)
+    video: dict = field(default_factory=dict)
+    pages: list[Page] = field(default_factory=list)
+    stats: dict = field(default_factory=dict)
+    gaps: list[dict] = field(default_factory=list)  # moments that aren't on any page
+
+    def json(self) -> dict:
+        return asdict(self)
