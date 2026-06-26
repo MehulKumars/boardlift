@@ -78,3 +78,9 @@ class Project:
 
     def json(self) -> dict:
         return asdict(self)
+
+
+class Store:
+    def __init__(self, root: Path | None = None):
+        self.root = Path(root or os.environ.get("BOARDLIFT_HOME") or Path.home() / "Boardlift")
+        self.root.mkdir(parents=True, exist_ok=True)
