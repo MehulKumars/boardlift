@@ -84,3 +84,8 @@ class Store:
     def __init__(self, root: Path | None = None):
         self.root = Path(root or os.environ.get("BOARDLIFT_HOME") or Path.home() / "Boardlift")
         self.root.mkdir(parents=True, exist_ok=True)
+
+    def dir(self, pid: str) -> Path:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,80}", pid):
+            raise KeyError(pid)
+        return self.root / pid
