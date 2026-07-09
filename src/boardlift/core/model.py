@@ -89,3 +89,13 @@ class Store:
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,80}", pid):
             raise KeyError(pid)
         return self.root / pid
+
+    def new(self, title: str, source: str, options: Options) -> Project:
+        base = slug(title) or "lecture"
+        pid, n = base, 2
+        while (self.root / pid).exists():
+            pid, n = f"{base}-{n}", n + 1
+        (self.root / pid).mkdir(parents=True)
+        p = Project(pid, title, source, time.time(), options=options)
+        self.save(p)
+        return p
