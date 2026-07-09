@@ -99,3 +99,12 @@ class Store:
         p = Project(pid, title, source, time.time(), options=options)
         self.save(p)
         return p
+
+    def save(self, p: Project) -> None:
+        d = self.dir(p.id)
+        d.mkdir(parents=True, exist_ok=True)
+        # write to a side file first: a crash must not leave half a project
+        fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(p.json(), f, ensure_ascii=False, indent=1)
+        replace(tmp, d / "project.json")
