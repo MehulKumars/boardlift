@@ -108,3 +108,15 @@ class Store:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(p.json(), f, ensure_ascii=False, indent=1)
         replace(tmp, d / "project.json")
+
+    def load(self, pid: str) -> Project:
+        f = self.dir(pid) / "project.json"
+        if not f.is_file():
+            raise KeyError(pid)
+        d = json.loads(f.read_text("utf-8"))
+        known = {x.name for x in fields(Project)}
+        pk = {x.name for x in fields(Page)}
+        d = {k: v for k, v in d.items() if k in known}
+        d["options"] = Options.of(d.get("options"))
+        d["pages"] = [Page(**{k: v for k, v in x.items() if k in pk}) for x in d.get("pages", [])]
+        return Project(**d)
