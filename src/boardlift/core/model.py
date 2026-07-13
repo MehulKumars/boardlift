@@ -129,3 +129,14 @@ class Store:
             except (KeyError, ValueError, TypeError, OSError):
                 continue
         return sorted(out, key=lambda p: -p.created)
+
+
+def replace(src: str | Path, dst: str | Path) -> None:
+    """os.replace with patience: a virus scanner or the search index may hold a new file for a moment."""
+    for i in range(8):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            time.sleep(0.05 * (i + 1))
+    os.replace(src, dst)
