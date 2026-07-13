@@ -120,3 +120,12 @@ class Store:
         d["options"] = Options.of(d.get("options"))
         d["pages"] = [Page(**{k: v for k, v in x.items() if k in pk}) for x in d.get("pages", [])]
         return Project(**d)
+
+    def all(self) -> list[Project]:
+        out = []
+        for f in self.root.glob("*/project.json"):
+            try:
+                out.append(self.load(f.parent.name))
+            except (KeyError, ValueError, TypeError, OSError):
+                continue
+        return sorted(out, key=lambda p: -p.created)
