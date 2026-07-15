@@ -147,3 +147,8 @@ def pretty(name: str) -> str:
     s = re.sub(r"[_-]+", " ", name) if " " not in name else name
     s = re.sub(r"\s+", " ", s).strip()
     return s[:1].upper() + s[1:] if s else "Lecture"
+
+
+def slug(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:48].strip("-")
