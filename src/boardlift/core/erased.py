@@ -17,3 +17,10 @@ from .segment import Layout, Run, Samples
 from .views import ViewStore
 
 
+@dataclass
+class Moment:
+    board: int
+    run: int
+    t: float
+    area: float  # share of the picture that is lost writing
+    box: tuple[float, float, float, float]  # 0..1 of the picture
