@@ -140,3 +140,10 @@ def replace(src: str | Path, dst: str | Path) -> None:
         except PermissionError:
             time.sleep(0.05 * (i + 1))
     os.replace(src, dst)
+
+
+def pretty(name: str) -> str:
+    """A readable title from a file name: "plate-tectonics_01" becomes "Plate tectonics 01"."""
+    s = re.sub(r"[_-]+", " ", name) if " " not in name else name
+    s = re.sub(r"\s+", " ", s).strip()
+    return s[:1].upper() + s[1:] if s else "Lecture"
