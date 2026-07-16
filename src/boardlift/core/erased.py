@@ -24,3 +24,22 @@ class Moment:
     t: float
     area: float  # share of the picture that is lost writing
     box: tuple[float, float, float, float]  # 0..1 of the picture
+
+
+def _writing(lost: np.ndarray) -> tuple[float, tuple[float, float, float, float]] | None:
+    """Keeps pen strokes; drops mouse cursors, menus and highlighter edges."""
+    h, w = lost.shape
+    m = lost.astype(np.uint8)
+    solid = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((max(5, w // 60),) * 2, np.uint8))
+    if solid.sum() > 0.3 * max(1, m.sum()):
+        return None
+    n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((max(3, w // 90),) * 2, np.uint8)))
+    ok = [k for k in range(1, n) if st[k][4] > 0.00009 * h * w]
+    if not ok:
+        return None
+    real = m[np.isin(lab, ok)].sum() / (h * w)
+    x0, y0 = min(st[k][0] for k in ok), min(st[k][1] for k in ok)
+    x1, y1 = max(st[k][0] + st[k][2] for k in ok), max(st[k][1] + st[k][3] for k in ok)
+    if real < 0.0016 or (x1 - x0) < 0.06 * w or len(ok) < 3:
+        return None
+    return float(real), (x0 / w, y0 / h, x1 / w, y1 / h)
