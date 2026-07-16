@@ -43,3 +43,11 @@ def _writing(lost: np.ndarray) -> tuple[float, tuple[float, float, float, float]
     if real < 0.0016 or (x1 - x0) < 0.06 * w or len(ok) < 3:
         return None
     return float(real), (x0 / w, y0 / h, x1 / w, y1 / h)
+
+
+def _patches(g: np.ndarray, last: np.ndarray) -> np.ndarray:
+    """Solid areas that differ: highlighter, a selection box, a menu or tool palette. Pen strokes are thin."""
+    w = g.shape[1]
+    d = (cv2.absdiff(g, last) > 12).astype(np.uint8)
+    solid = cv2.morphologyEx(d, cv2.MORPH_OPEN, np.ones((w // 64 | 1,) * 2, np.uint8))
+    return cv2.dilate(solid, np.ones((w // 60 | 1,) * 2, np.uint8)) > 0
