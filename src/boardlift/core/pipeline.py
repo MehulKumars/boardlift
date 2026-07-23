@@ -22,3 +22,9 @@ STAGES = [("download", "Getting the video"), ("read", "Reading the video"), ("mo
 BRIEF = 6.0  # seconds; slides shown for less are set aside
 
 
+@dataclass
+class Draft:
+    """A page on its way: where it sits on which board."""
+
+    board: int
+    cut: paper.Cut
