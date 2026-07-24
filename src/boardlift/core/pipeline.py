@@ -28,3 +28,164 @@ class Draft:
 
     board: int
     cut: paper.Cut
+
+
+def run(p: Project, store: Store, job: Job) -> Project:
+    """Runs everything. Raises UserError, Cancelled or an ordinary exception; the caller records the outcome."""
+    root = store.dir(p.id)
+    work = root / "work"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    t0 = time.monotonic()
+    times: dict[str, float] = {}
+    mark = [t0, ""]
+
+    def stage(name: str, detail: str = "") -> None:
+        now = time.monotonic()
+        if mark[1]:
+            times[str(mark[1])] = round(now - float(mark[0]), 1)
+        mark[0], mark[1] = now, name
+        job.start(name, detail)
+
+    o = p.options
+    # ---- video
+    stage("download")
+    if media.is_url(p.source):
+        have = Path(p.video.get("path") or "")
+        v = media.Video(**p.video) if p.video and have.is_file() else media.download(p.source, root / "video", job)
+        p.title = v.title or p.title
+    else:
+        v = media.probe(p.source)
+    if v.duration and v.duration < 2:
+        raise UserError("This video is too short to have slides.")
+    media.find_bars(v)
+    p.video = v.json()
+    store.save(p)
+    job.emit("meta", title=p.title, duration=v.duration)
+    W, H = v.size
+    if W < 480:
+        job.emit("warn", text="This video is very small. Text may come out blurred.")
+
+    # ---- frames
+    stage("read")
+    step = max(o.step, v.duration / 9000)  # keeps memory flat on 12-hour streams
+    if v.duration < 240:
+        step = min(step, 1.5)
+    s = segment.ingest(v, step, work / "frames", job)
+
+    # ---- where the presenter sits
+    layouts = segment.find_layouts(s.small, job)
+    masker = None
+    if o.presenter:
+        cams = segment.find_cams(s.small, job)
+        if cams or any(x.zone.any() for x in layouts):
+            stage("model")
+            presenter.fetch_model(job)
+            masker = presenter.Masker(threads=2 if job.gentle else 4)
+            k = W / s.small.shape[2]
+            real = []
+            for a, b, box in cams:
+                have = [i for i in range(a, b + 1) if s.path(i).exists()]
+                some = [s.load(have[int(q)]) for q in np.unique(np.linspace(0, len(have) - 1, 8).astype(int))] if have else []
+                if presenter.is_webcam(tuple(int(q * k) for q in box), some, masker):  # type: ignore[arg-type]
+                    real.append((a, b, box))
+            layouts = segment.with_cams(layouts, real, s.small)
+            for x in layouts:
+                if x.cam:
+                    x0, y0, x1, y1 = (int(q * k) for q in x.cam)
+                    x.overlay = np.zeros((H, W), bool)
+                    x.overlay[y0:y1, x0:x1] = True
+
+    # ---- the views
+    stage("slides")
+    runs = segment.find_runs(s, layouts, step, job)
+    if o.detail != "fast":
+        runs = segment.refine(v, runs, s, layouts, job)
+    else:
+        for r in runs:
+            r.steady = r.n >= 2
+    shots: list[list[np.ndarray]] = []
+    for i in range(len(layouts)):
+        mine = [r for r in runs if r.layout == i and r.steady]
+        shots.append([s.load(mine[int(k)].frames[-1]) for k in np.unique(np.linspace(0, len(mine) - 1, 9).astype(int))] if mine else [])
+    zoned = float(np.mean([x.zone.mean() for x in layouts]))
+    if masker:
+        some = [f for x in shots for f in x]
+        zoned = max(zoned, presenter.crowd(some[:: max(1, len(some) // 7)], masker))
+    for x, f in zip(layouts, shots, strict=True):  # the room behind a webcam picture and the like
+        if x.zone.any() and x.overlay is None:
+            box = x.box((H, W))
+            people = np.logical_or.reduce([masker(im, box) for im in f]) if masker and box and f else None
+            x.overlay = presenter.static_overlay(f, x.zone, (H, W), people)
+    del shots
+
+    # ---- clean views
+    stage("clean")
+    vs = views.ViewStore(work / "views")
+    views.build(runs, s, layouts, masker, vs, job)
+
+    # ---- same board?
+    stage("match")
+    boards, edges, feats = register.align(runs, vs, (W, H), job)
+    over = register.hidden_boxes(edges, feats, runs, {i: x.zone for i, x in enumerate(layouts)}, (W, H))
+    for i, m in over.items():
+        layouts[i].overlay = m if layouts[i].overlay is None else layouts[i].overlay | m
+    overlays = {i: x.overlay for i, x in enumerate(layouts) if x.overlay is not None}
+    del edges, feats
+
+    if os.environ.get("BOARDLIFT_KEEP"):  # for working on the later stages without doing the early ones again
+        import pickle
+
+        (work / "state.pkl").write_bytes(pickle.dumps((p, s, runs, layouts, boards, over, v)))
+
+    # ---- boards and pages
+    stage("stitch")
+    maker = Maker(p, root, s, runs, layouts, boards, vs, overlays, v)
+
+    def show(pg: Page) -> None:
+        if pg.include:
+            job.emit("page", page=pg.id, t=pg.t, erased=pg.kind == "erased", count=sum(x.include for x in maker.pages))
+
+    job.map(lambda q: [show(x) for x in maker.board(q)], range(len(boards)), workers=min(3, job.workers), label="boards")
+
+    # ---- what is still covered?
+    if o.recover and masker and o.detail != "fast":
+        stage("recover")
+        bad = sorted({maker.of[pg.id].board for pg in maker.pages if not pg.checked and pg.include})
+        budget = 240.0 if o.detail == "thorough" else 60.0
+
+        def again(q: int) -> tuple[int, int]:
+            mine = [runs[k] for k in boards[q].views if runs[k].steady and layouts[runs[k].layout].zone.any()]
+            return q, views.recover(v, mine, layouts, masker, vs, job, budget) if mine else 0
+
+        # decoding runs in parallel, the network takes turns
+        gained = dict(job.map(again, bad, workers=min(4, job.workers), label="pages with covered text"))
+        for q, px in gained.items():
+            if px:
+                maker.redo(q, px)
+
+    if o.erased:
+        stage("erased")
+        for m in erased.find(boards, maker.canvas, {maker.of[x.id].board for x in maker.pages if x.include}, runs, s, layouts, vs, v, masker, job):
+            job.tick()
+            pg = maker.moment(m, masker)
+            if pg:
+                show(pg)
+
+    # ---- tidy up the list
+    stage("finish")
+    maker.finish(job)
+    p.pages = maker.pages
+    times[str(mark[1])] = round(time.monotonic() - float(mark[0]), 1)
+    p.stats = {"seconds": round(time.monotonic() - t0, 1), "stages": times, "views": len(runs), "boards": len(boards), "samples": len(s.ts), "gpu": bool(masker and masker.gpu), "presenter": round(zoned, 3), "ocr": ocr.engine()}
+    if not any(x.include for x in p.pages):
+        for x in p.pages:
+            x.include, x.reason = True, ""
+    if not p.pages:
+        raise UserError("No slides or writing were found. Boardlift needs a video that shows a screen, slides or a digital board for a few seconds at a time.")
+    if zoned > 0.25:
+        p.stats["warning"] = "People fill a large part of this video. Boardlift works best when slides fill the screen."
+    if not os.environ.get("BOARDLIFT_KEEP"):
+        shutil.rmtree(work, ignore_errors=True)
+    store.save(p)
+    return p
