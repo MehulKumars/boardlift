@@ -189,3 +189,9 @@ def run(p: Project, store: Store, job: Job) -> Project:
         shutil.rmtree(work, ignore_errors=True)
     store.save(p)
     return p
+
+
+def clean_up(root: Path) -> None:
+    """Throws away half-finished work; the downloaded video stays, so trying again is quick."""
+    for d in ("work", "pages"):
+        shutil.rmtree(root / d, ignore_errors=True)
