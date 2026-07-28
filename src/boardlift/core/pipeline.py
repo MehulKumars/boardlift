@@ -219,3 +219,7 @@ class Maker:
         cv2.imwrite(str(self.tmp / f"{q}.jpg"), c.im, [cv2.IMWRITE_JPEG_QUALITY, 95])
         cv2.imwrite(str(self.tmp / f"{q}.png"), c.seen.astype(np.uint8) * 255)
         self.meta[q] = (c.z, c.x0, c.y0)
+
+    def canvas(self, q: int) -> Canvas:
+        im, m = cv2.imread(str(self.tmp / f"{q}.jpg")), cv2.imread(str(self.tmp / f"{q}.png"), cv2.IMREAD_GRAYSCALE)
+        return Canvas(im, m > 127, *self.meta[q])
