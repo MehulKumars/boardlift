@@ -195,3 +195,21 @@ def clean_up(root: Path) -> None:
     """Throws away half-finished work; the downloaded video stays, so trying again is quick."""
     for d in ("work", "pages"):
         shutil.rmtree(root / d, ignore_errors=True)
+
+
+class Maker:
+    """Turns boards into pages and keeps track of which page came from where."""
+
+    def __init__(self, p: Project, root: Path, s: segment.Samples, runs: list[segment.Run], layouts: list[segment.Layout], boards: list[register.Board], vs: views.ViewStore, overlays: dict[int, np.ndarray], v: media.Video):
+        self.p, self.s, self.runs, self.layouts, self.boards, self.vs, self.over, self.v = p, s, runs, layouts, boards, vs, overlays, v
+        self.size = v.size
+        self.dir = root / "pages"
+        shutil.rmtree(self.dir, ignore_errors=True)
+        self.dir.mkdir(parents=True)
+        self.tmp = root / "work" / "boards"
+        self.tmp.mkdir(parents=True, exist_ok=True)
+        self.pages: list[Page] = []
+        self.of: dict[str, Draft] = {}
+        self.meta: dict[int, tuple[float, float, float]] = {}
+        self.n = 0
+        self.lock = threading.Lock()
