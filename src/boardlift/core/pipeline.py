@@ -240,3 +240,12 @@ class Maker:
         if made:
             self._keep(q, c)
         return made
+
+    def _parts(self, c: Canvas, cut: paper.Cut) -> list[paper.Cut]:
+        im, seen = c.im[cut.y0 : cut.y1, cut.x0 : cut.x1], c.seen[cut.y0 : cut.y1, cut.x0 : cut.x1]
+        seen = paper.clean_rim(im, seen)
+        t = paper.trim(im, seen)
+        if t.w < 40 or t.h < 40:
+            return []
+        im = im[t.y0 : t.y1, t.x0 : t.x1]
+        return [paper.Cut(cut.x0 + t.x0 + k.x0, cut.y0 + t.y0 + k.y0, cut.x0 + t.x0 + k.x1, cut.y0 + t.y0 + k.y1) for k in paper.plates(im)]
