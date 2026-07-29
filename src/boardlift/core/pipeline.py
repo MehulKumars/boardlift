@@ -223,3 +223,20 @@ class Maker:
     def canvas(self, q: int) -> Canvas:
         im, m = cv2.imread(str(self.tmp / f"{q}.jpg")), cv2.imread(str(self.tmp / f"{q}.png"), cv2.IMREAD_GRAYSCALE)
         return Canvas(im, m > 127, *self.meta[q])
+
+    def board(self, q: int) -> list[Page]:
+        c = compose(self.boards[q], self.runs, self.vs, self.size, self.over)
+        if c is None:
+            return []
+        made = []
+        f = float(np.median([c.place(self.boards[q], k)[0] for k in range(len(self.boards[q].views))]))
+        view = (self.size[0] * f, self.size[1] * f)
+        c.seen &= ~paper.margins(c.im, c.seen, view)
+        for cut in paper.split(c.im, c.seen, view):
+            for part in self._parts(c, cut):
+                pg = self._page(q, c, part)
+                if pg:
+                    made.append(pg)
+        if made:
+            self._keep(q, c)
+        return made
