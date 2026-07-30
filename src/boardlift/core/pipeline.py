@@ -284,3 +284,13 @@ class Maker:
             else:
                 self.pages[old] = pg
         return pg
+
+    def _is_card(self, im: np.ndarray, seen: np.ndarray, ink: float, secs: float) -> bool:
+        """A chapter title: few, huge letters for a few seconds."""
+        if secs > 12:
+            return False
+        small = cv2.resize(im, (960, max(2, round(960 * im.shape[0] / im.shape[1]))), interpolation=cv2.INTER_AREA)
+        _, _, st, _ = cv2.connectedComponentsWithStats(paper.strokes(small).astype(np.uint8))
+        tall = st[1:, 3][st[1:, 3] >= 6]
+        t = paper.text_height(small)
+        return len(st) < 60 and (t == 0 or t > 24 or (len(tall) > 0 and float(np.percentile(tall, 80)) > 45))
