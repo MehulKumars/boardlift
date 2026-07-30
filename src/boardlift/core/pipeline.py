@@ -249,3 +249,38 @@ class Maker:
             return []
         im = im[t.y0 : t.y1, t.x0 : t.x1]
         return [paper.Cut(cut.x0 + t.x0 + k.x0, cut.y0 + t.y0 + k.y0, cut.x0 + t.x0 + k.x1, cut.y0 + t.y0 + k.y1) for k in paper.plates(im)]
+
+    def _page(self, q: int, c: Canvas, cut: paper.Cut, pid: str | None = None) -> Page | None:
+        raw, seen = c.im[cut.y0 : cut.y1, cut.x0 : cut.x1], c.seen[cut.y0 : cut.y1, cut.x0 : cut.x1]
+        seen = paper.clean_rim(raw, seen)
+        ink = paper.content(raw, seen)
+        if ink < 0.0007:
+            return None
+        shown = self._shown(q, c, cut)
+        if not shown:
+            return None
+        im = paper.fill(raw, seen)
+        score, spots = paper.cut_text(im, seen)
+        im = paper.whiten(im)
+        h, w = im.shape[:2]
+        pid = pid or self._id()
+        visits = _visits([(self.runs[k].t0, self.runs[k].t1) for k, _ in shown])
+        secs = sum(self.runs[k].seconds for k, _ in shown)
+        self._write(pid, im)
+        self._write_raw(pid, q, c, cut, shown)
+        pg = Page(pid, "slide", "", _main(visits), visits[-1][1], round(secs, 1), f"{pid}.jpg", w, h, visits=visits, views=len(shown), hidden=round(score, 4), spots=[[round(a / b, 4) for a, b in zip(x, (w, h, w, h), strict=True)] for x in spots])
+        calm = sum(self.runs[k].seconds for k, _ in shown if self.runs[k].steady)
+        if secs < BRIEF and ink < 0.004:  # an empty screen, a menu, a lone cursor
+            return None
+        if self._is_card(raw, seen, ink, max(b - a for a, b in visits)):
+            pg.include, pg.reason = False, "Title card"
+        elif secs < BRIEF and calm < BRIEF:
+            pg.include, pg.reason = False, f"Only on screen for {max(1, round(secs))} s"
+        with self.lock:
+            self.of[pid] = Draft(q, cut)
+            old = next((i for i, x in enumerate(self.pages) if x.id == pid), None)
+            if old is None:
+                self.pages.append(pg)
+            else:
+                self.pages[old] = pg
+        return pg
