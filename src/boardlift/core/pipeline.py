@@ -294,3 +294,18 @@ class Maker:
         tall = st[1:, 3][st[1:, 3] >= 6]
         t = paper.text_height(small)
         return len(st) < 60 and (t == 0 or t > 24 or (len(tall) > 0 and float(np.percentile(tall, 80)) > 45))
+
+    def _shown(self, q: int, c: Canvas, cut: paper.Cut) -> list[tuple[int, float]]:
+        """Views in which a good part of this page was on screen."""
+        b = self.boards[q]
+        W, H = self.size
+        out = []
+        for k, v in enumerate(b.views):
+            f, x, y = c.place(b, k)
+            w, h = min(cut.x1, x + W * f) - max(cut.x0, x), min(cut.y1, y + H * f) - max(cut.y0, y)
+            if w <= 0 or h <= 0:
+                continue
+            share = w * h / min(cut.w * cut.h, W * H * f * f)
+            if share > 0.4:
+                out.append((v, w * h / (cut.w * cut.h)))
+        return out
