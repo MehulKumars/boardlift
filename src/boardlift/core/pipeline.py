@@ -309,3 +309,9 @@ class Maker:
             if share > 0.4:
                 out.append((v, w * h / (cut.w * cut.h)))
         return out
+
+    def _write(self, pid: str, im: np.ndarray) -> None:
+        cv2.imwrite(str(self.dir / f"{pid}.jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        h, w = im.shape[:2]
+        f = 640 / w
+        cv2.imwrite(str(self.dir / f"{pid}.thumb.jpg"), cv2.resize(im, (640, max(2, round(h * f))), interpolation=cv2.INTER_AREA if f < 1 else cv2.INTER_LINEAR), [cv2.IMWRITE_JPEG_QUALITY, 84])
