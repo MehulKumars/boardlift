@@ -315,3 +315,14 @@ class Maker:
         h, w = im.shape[:2]
         f = 640 / w
         cv2.imwrite(str(self.dir / f"{pid}.thumb.jpg"), cv2.resize(im, (640, max(2, round(h * f))), interpolation=cv2.INTER_AREA if f < 1 else cv2.INTER_LINEAR), [cv2.IMWRITE_JPEG_QUALITY, 84])
+
+    def _write_raw(self, pid: str, q: int, c: Canvas, cut: paper.Cut, shown: list[tuple[int, float]]) -> None:
+        """The untouched video picture, moved to the same place as the page, for the before/after slider."""
+        b = self.boards[q]
+        v = max(shown, key=lambda x: (round(x[1], 1), self.runs[x[0]].n))[0]
+        r = self.runs[v]
+        f, x, y = c.place(b, b.views.index(v))
+        k = min(1.0, 1600 / cut.w)
+        M = np.float32([[f * k, 0, (x - cut.x0) * k], [0, f * k, (y - cut.y0) * k]])
+        im = cv2.warpAffine(self.s.load(r.frames[-1]), M, (max(2, int(cut.w * k)), max(2, int(cut.h * k))), flags=cv2.INTER_AREA if f * k < 0.7 else cv2.INTER_LINEAR, borderValue=(58, 52, 48))
+        cv2.imwrite(str(self.dir / f"{pid}.raw.jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 86])
