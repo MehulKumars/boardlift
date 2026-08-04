@@ -326,3 +326,17 @@ class Maker:
         M = np.float32([[f * k, 0, (x - cut.x0) * k], [0, f * k, (y - cut.y0) * k]])
         im = cv2.warpAffine(self.s.load(r.frames[-1]), M, (max(2, int(cut.w * k)), max(2, int(cut.h * k))), flags=cv2.INTER_AREA if f * k < 0.7 else cv2.INTER_LINEAR, borderValue=(58, 52, 48))
         cv2.imwrite(str(self.dir / f"{pid}.raw.jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 86])
+
+    def redo(self, q: int, gained: int) -> None:
+        """Rebuilds the pages of one board after text was recovered."""
+        c = compose(self.boards[q], self.runs, self.vs, self.size, self.over)
+        if c is None:
+            return
+        f = float(np.median([c.place(self.boards[q], k)[0] for k in range(len(self.boards[q].views))]))
+        c.seen &= ~paper.margins(c.im, c.seen, (self.size[0] * f, self.size[1] * f))
+        self._keep(q, c)
+        for pid in [pid for pid, d in self.of.items() if d.board == q]:
+            before = next(x for x in self.pages if x.id == pid)
+            pg = self._page(q, c, self.of[pid].cut, pid)
+            if pg:
+                pg.recovered = gained if before.hidden > pg.hidden else 0
