@@ -340,3 +340,50 @@ class Maker:
             pg = self._page(q, c, self.of[pid].cut, pid)
             if pg:
                 pg.recovered = gained if before.hidden > pg.hidden else 0
+
+    def moment(self, m: erased.Moment, masker: presenter.Masker | None) -> Page | None:
+        """A page for something that was wiped off: the picture as it was at its fullest."""
+        im = media.still(self.v, m.t)
+        if im is None:
+            return None
+        r = self.runs[m.run]
+        lay = self.layouts[r.layout]
+        H, W = im.shape[:2]
+        seen = np.ones((H, W), bool)
+        box = lay.box((H, W))
+        if box and masker:
+            seen &= ~masker(im, box)
+        if lay.overlay is not None:
+            seen &= ~lay.overlay
+        # where the presenter stood, the clean view of the same moment usually knows more
+        vim, vseen = self.vs.load(r.id)
+        use = ~seen & vseen
+        if lay.overlay is not None:
+            use &= ~lay.overlay
+        im = im.copy()
+        im[use] = vim[use]
+        seen |= use
+        e = max(4, W // 210)
+        seen[:e], seen[-e:], seen[:, :e], seen[:, -e:] = False, False, False, False
+        seen &= ~paper.margins(im, seen)
+        cuts = paper.split(im, seen)
+        x0, y0, x1, y1 = (int(a * b) for a, b in zip(m.box, (W, H, W, H), strict=True))
+        cut = max(cuts, key=lambda c: max(0, min(c.x1, x1) - max(c.x0, x0)) * max(0, min(c.y1, y1) - max(c.y0, y0)))
+        part, ps = im[cut.y0 : cut.y1, cut.x0 : cut.x1], paper.clean_rim(im[cut.y0 : cut.y1, cut.x0 : cut.x1], seen[cut.y0 : cut.y1, cut.x0 : cut.x1])
+        t = paper.trim(part, ps)
+        part, ps = part[t.y0 : t.y1, t.x0 : t.x1], ps[t.y0 : t.y1, t.x0 : t.x1]
+        if min(part.shape[:2]) < 60:
+            return None
+        out = paper.fill(part, ps)
+        score, spots = paper.cut_text(out, ps)
+        out = paper.whiten(out)
+        pid = self._id()
+        self._write(pid, out)
+        full = media.still(self.v, m.t)
+        assert full is not None
+        cv2.imwrite(str(self.dir / f"{pid}.raw.jpg"), full[cut.y0 + t.y0 : cut.y0 + t.y1, cut.x0 + t.x0 : cut.x0 + t.x1], [cv2.IMWRITE_JPEG_QUALITY, 86])
+        h, w = out.shape[:2]
+        pg = Page(pid, "erased", "", m.t, r.t1, 0, f"{pid}.jpg", w, h, visits=[[m.t, r.t1]], hidden=round(score, 4), spots=[[round(a / b, 4) for a, b in zip(x, (w, h, w, h), strict=True)] for x in spots])
+        self.of[pid] = Draft(m.board, paper.Cut(0, 0, w, h))
+        self.pages.append(pg)
+        return pg
