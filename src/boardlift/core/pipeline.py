@@ -421,3 +421,31 @@ class Maker:
             up = parent.get(self.of[pg.id].board) if pg.kind == "erased" else None
             return (up.t, 1, pg.t) if up else (pg.t, 0, pg.t)
         self.pages.sort(key=place)
+
+    def _drop_doubles(self, job: Job) -> None:
+        """Pages whose content is completely on another page, e.g. the first half of a board or a header peeking in."""
+        pg = [x for x in self.pages if x.kind == "slide"]
+        if len(pg) < 2:
+            return
+
+        def feat(x: Page) -> register.Feat:
+            im = cv2.imread(str(self.dir / x.file))
+            return register.features(im, np.ones(im.shape[:2], bool), 1500)
+        F = job.map(feat, pg)
+        gone: set[str] = set()
+        for i, j in register.candidates(F, job, top=6, near=0):
+            a, b = pg[i], pg[j]
+            if a.id in gone or b.id in gone:
+                continue
+            e = register.match(i, j, F[i], F[j])
+            if not e or e.inliers < 18:
+                continue
+            ab = self._inside(F[i], F[j], e, True)
+            ba = self._inside(F[i], F[j], e, False)
+            if max(ab, ba) < 0.93:
+                continue
+            small, big = (a, b) if ab >= ba else (b, a)
+            small.include, small.reason = False, "Already on another page"
+            gone.add(small.id)
+            big.visits = _visits([tuple(x) for x in [*big.visits, *small.visits]])
+            big.t, big.until = _main(big.visits), big.visits[-1][1]
