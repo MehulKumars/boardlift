@@ -392,3 +392,32 @@ class Maker:
         with self.lock:
             self.n += 1
             return f"p{self.n:04d}"
+
+    # -- the finished list
+    def finish(self, job: Job) -> None:
+        self._drop_doubles(job)
+        chapters = sorted(self.v.chapters, key=lambda c: c["start"])
+
+        def name(pg: Page) -> None:
+            im = cv2.imread(str(self.dir / pg.file))
+            lines = ocr.read(im if im.shape[1] <= 2600 else cv2.resize(im, (2600, round(im.shape[0] * 2600 / im.shape[1])), interpolation=cv2.INTER_AREA))
+            k = min(1.0, 2600 / im.shape[1])
+            pg.title = ocr.title(lines, int(im.shape[1] * k), int(im.shape[0] * k))
+            pg.text = "\n".join(" ".join(w.text for w in ln) for ln in lines)[:6000]
+
+        job.map(name, self.pages, workers=min(4, job.workers), label="pages")
+        for pg in self.pages:
+            mine = [c for c in chapters if c["start"] <= pg.t + 1]
+            pg.section = mine[-1]["title"] if mine else ""
+        parent = {d.board: next((x for x in self.pages if x.kind == "slide" and self.of[x.id].board == d.board), None) for d in self.of.values()}
+        for pg in sorted(self.pages, key=lambda x: x.t):
+            if pg.kind == "erased":
+                up = parent.get(self.of[pg.id].board)
+                pg.title = f"Erased notes: {up.title}" if up and up.title else "Erased notes"
+            elif not pg.title:
+                pg.title = pg.section or f"Board at {segment.clock(pg.t)}"
+        # an erased note belongs right behind the page it was on
+        def place(pg: Page) -> tuple[float, int, float]:
+            up = parent.get(self.of[pg.id].board) if pg.kind == "erased" else None
+            return (up.t, 1, pg.t) if up else (pg.t, 0, pg.t)
+        self.pages.sort(key=place)
