@@ -387,3 +387,8 @@ class Maker:
         self.of[pid] = Draft(m.board, paper.Cut(0, 0, w, h))
         self.pages.append(pg)
         return pg
+
+    def _id(self) -> str:
+        with self.lock:
+            self.n += 1
+            return f"p{self.n:04d}"
