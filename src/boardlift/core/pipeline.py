@@ -449,3 +449,17 @@ class Maker:
             gone.add(small.id)
             big.visits = _visits([tuple(x) for x in [*big.visits, *small.visits]])
             big.t, big.until = _main(big.visits), big.visits[-1][1]
+
+    @staticmethod
+    def _inside(A: register.Feat, B: register.Feat, e: register.Edge, first: bool) -> float:
+        """How much of one page's ink is also on the other, counting everything, not just the overlap."""
+        s, t = e.s, e.t
+        if first:  # page i drawn into page j
+            src, dst, M = A, B, np.float32([[s * A.f / B.f, 0, t[0] / B.f], [0, s * A.f / B.f, t[1] / B.f]])
+            total = A.ink.sum()
+            back = cv2.warpAffine(cv2.dilate(dst.ink, np.ones((5, 5), np.uint8)), M, (src.g.shape[1], src.g.shape[0]), flags=cv2.INTER_NEAREST | cv2.WARP_INVERSE_MAP)
+            return float((src.ink & back).sum() / max(1, total))
+        src, dst = B, A
+        M = np.float32([[A.f / B.f * s, 0, t[0] / B.f], [0, A.f / B.f * s, t[1] / B.f]])
+        back = cv2.warpAffine(cv2.dilate(dst.ink, np.ones((5, 5), np.uint8)), M, (src.g.shape[1], src.g.shape[0]), flags=cv2.INTER_NEAREST)
+        return float((src.ink & back).sum() / max(1, src.ink.sum()))
