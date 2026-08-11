@@ -463,3 +463,9 @@ class Maker:
         M = np.float32([[A.f / B.f * s, 0, t[0] / B.f], [0, A.f / B.f * s, t[1] / B.f]])
         back = cv2.warpAffine(cv2.dilate(dst.ink, np.ones((5, 5), np.uint8)), M, (src.g.shape[1], src.g.shape[0]), flags=cv2.INTER_NEAREST)
         return float((src.ink & back).sum() / max(1, src.ink.sum()))
+
+
+def _main(visits: list[list[float]]) -> float:
+    """When a page is really taught. Teachers flash slides in the introduction; that shouldn't decide the order."""
+    longest = max(b - a for a, b in visits)
+    return next(a for a, b in visits if b - a >= min(0.3 * longest, 20))
