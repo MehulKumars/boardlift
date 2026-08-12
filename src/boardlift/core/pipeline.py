@@ -469,3 +469,13 @@ def _main(visits: list[list[float]]) -> float:
     """When a page is really taught. Teachers flash slides in the introduction; that shouldn't decide the order."""
     longest = max(b - a for a, b in visits)
     return next(a for a, b in visits if b - a >= min(0.3 * longest, 20))
+
+
+def _visits(spans: list[tuple[float, float]], gap: float = 6.0) -> list[list[float]]:
+    out: list[list[float]] = []
+    for a, b in sorted(spans):
+        if out and a - out[-1][1] <= gap:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [[round(a, 2), round(b, 2)] for a, b in out]
