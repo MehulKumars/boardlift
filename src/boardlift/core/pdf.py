@@ -22,3 +22,22 @@ FONTS = Path(__file__).resolve().parent.parent / "web" / "fonts"
 PAPER = {"a4": (841.89, 595.28), "letter": (792.0, 612.0), "screen": (960.0, 540.0)}
 
 
+@dataclass
+class Layout:
+    paper: str = "a4"  # a4 | letter | screen
+    per_page: int = 1  # 1 | 2 | 4
+    cover: bool = True
+    contents: bool = True
+    times: bool = True
+    notes: bool = True  # say where text stayed covered
+    search: bool = True
+    quality: str = "normal"  # small | normal | print
+
+    @classmethod
+    def of(cls, d: dict[str, Any] | None) -> Layout:
+        ok = {f.name for f in fields(cls)}
+        o = cls(**{k: v for k, v in (d or {}).items() if k in ok})
+        o.paper = o.paper if o.paper in PAPER else "a4"
+        o.per_page = o.per_page if o.per_page in (1, 2, 4) else 1
+        o.quality = o.quality if o.quality in ("small", "normal", "print") else "normal"
+        return o
