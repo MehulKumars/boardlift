@@ -41,3 +41,8 @@ class Layout:
         o.per_page = o.per_page if o.per_page in (1, 2, 4) else 1
         o.quality = o.quality if o.quality in ("small", "normal", "print") else "normal"
         return o
+
+
+def clock(t: float) -> str:
+    t = int(t)
+    return f"{t // 3600}:{t // 60 % 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
