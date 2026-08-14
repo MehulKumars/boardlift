@@ -46,3 +46,13 @@ class Layout:
 def clock(t: float) -> str:
     t = int(t)
     return f"{t // 3600}:{t // 60 % 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
+
+
+def moment(url: str, t: float) -> str:
+    """A link that opens the video at this second, where the site supports it."""
+    m = re.search(r"(?:v=|youtu\.be/|/shorts/|/live/)([\w-]{11})", url)
+    if m:
+        return f"https://www.youtube.com/watch?v={m[1]}&t={int(t)}s"
+    if "vimeo.com" in url:
+        return f"{url.split('#')[0]}#t={int(t)}s"
+    return ""
