@@ -56,3 +56,14 @@ def moment(url: str, t: float) -> str:
     if "vimeo.com" in url:
         return f"{url.split('#')[0]}#t={int(t)}s"
     return ""
+
+
+def picture(root: Path, pg: Page) -> np.ndarray:
+    im = cv2.imread(str(root / "pages" / pg.file))
+    if im is None:
+        raise UserError(f'The picture for "{pg.title}" is missing. Run this video again.')
+    if pg.crop:
+        h, w = im.shape[:2]
+        x0, y0, x1, y1 = pg.crop
+        im = im[int(y0 * h) : max(int(y0 * h) + 8, int(y1 * h)), int(x0 * w) : max(int(x0 * w) + 8, int(x1 * w))]
+    return im
