@@ -67,3 +67,43 @@ def picture(root: Path, pg: Page) -> np.ndarray:
         x0, y0, x1, y1 = pg.crop
         im = im[int(y0 * h) : max(int(y0 * h) + 8, int(y1 * h)), int(x0 * w) : max(int(x0 * w) + 8, int(x1 * w))]
     return im
+
+
+OWN_FONTS = {"BL": "Figtree-Regular.ttf", "BL-B": "Figtree-Bold.ttf", "BL-X": "NotoSansDevanagari-Regular.ttf"}
+# For all other scripts a font of the system is used; carrying fonts for every language would double the download
+SYSTEM_FONTS = [
+    *(Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / x for x in ("segoeui.ttf", "YuGothR.ttc", "msyh.ttc", "msjh.ttc", "malgun.ttf", "Nirmala.ttc")),
+    Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
+    Path("/Library/Fonts/Arial Unicode.ttf"),
+    *(Path("/usr/share/fonts/truetype") / x for x in ("dejavu/DejaVuSans.ttf", "wqy/wqy-microhei.ttc", "droid/DroidSansFallbackFull.ttf", "nanum/NanumGothic.ttf")),
+]
+
+
+@functools.lru_cache(4096)
+def font_for(text: str, first: str) -> str:
+    """The first registered font that has every character of `text`, or the one that has most of them."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFError, TTFont
+
+    need = {ord(c) for c in text if not c.isspace() and c.isprintable()}
+
+    def lacks(name: str) -> int:
+        return len(need - pdfmetrics.getFont(name).face.charToGlyph.keys())
+
+    best = min((first, "BL-X"), key=lacks)
+    if not lacks(best):
+        return best
+    for f in SYSTEM_FONTS:
+        name = f"SYS-{f.stem}"
+        if name not in pdfmetrics.getRegisteredFontNames():
+            if not f.is_file():
+                continue
+            try:
+                pdfmetrics.registerFont(TTFont(name, str(f)))
+            except (TTFError, OSError):  # a kind of font ReportLab can't embed
+                continue
+        if lacks(name) < lacks(best):
+            best = name
+        if not lacks(best):
+            break
+    return best
