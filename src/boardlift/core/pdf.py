@@ -107,3 +107,196 @@ def font_for(text: str, first: str) -> str:
         if not lacks(best):
             break
     return best
+
+
+def export(p: Project, root: Path, out: Path, o: Layout, job: Job) -> Path:
+    from reportlab.lib.colors import HexColor
+    from reportlab.lib.utils import ImageReader, simpleSplit
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.pdfgen import canvas
+
+    pages = [x for x in p.pages if x.include]
+    if not pages:
+        raise UserError("Every page is left out. Add at least one page first.")
+    for name, file in OWN_FONTS.items():
+        if name not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont(name, str(FONTS / file)))
+
+    W, H = PAPER[o.paper]
+    M, head, foot = 22.0, 42.0, 24.0
+    ink, soft, line, accent = HexColor("#1b1e25"), HexColor("#626a78"), HexColor("#dcdfe5"), HexColor("#9a6b00")
+    url = p.video.get("url") or ""
+    linked = bool(url and moment(url, 0))
+    max_px, jpg = {"small": (1500, 72), "normal": (2400, 84), "print": (3600, 92)}[o.quality]
+
+    sheets: list[list[Page]] = []
+    for pg in pages:
+        # two or four to a sheet, but never across a chapter, so the contents stay true
+        if sheets and len(sheets[-1]) < o.per_page and sheets[-1][-1].section == pg.section:
+            sheets[-1].append(pg)
+        else:
+            sheets.append([pg])
+    groups: list[tuple[str, int]] = []  # chapter (or page title) -> first sheet
+    has_sections = len({x.section for x in pages}) > 1
+    for i, s in enumerate(sheets):
+        for pg in s:
+            name = pg.section if has_sections else pg.title
+            if has_sections and groups and groups[-1][0] == name:
+                continue
+            if not has_sections and pg.kind == "erased":
+                continue
+            groups.append((name, i))
+    rows = int((H - 130) // 22)
+    toc = max(1, -(-len(groups) // (rows * 2))) if o.contents and len(groups) > 1 else 0
+    first = int(o.cover) + toc + 1
+
+    def face(s: str, bold: bool = False) -> str:
+        return font_for(s, "BL-B" if bold else "BL")
+
+    def short(s: str, font: str, size: float, width: float) -> str:
+        if pdfmetrics.stringWidth(s, font, size) <= width:
+            return s
+        while s and pdfmetrics.stringWidth(s + "…", font, size) > width:
+            s = s[:-1]
+        return s.rstrip() + "…"
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=out.parent, suffix=".part")
+    os.close(fd)
+    try:
+        c = canvas.Canvas(tmp, pagesize=(W, H), pageCompression=1)
+        c.setTitle(p.title)
+        c.setCreator("Boardlift")
+        if p.video.get("channel"):
+            c.setSubject(f"Boards from a lecture by {p.video['channel']}")
+
+        if o.cover:
+            c.setFillColor(HexColor("#16181d"))
+            c.rect(0, 0, W, H, fill=1, stroke=0)
+            f = face(p.title, True)
+            lines = simpleSplit(p.title, f, 34, W - 150)[:4]
+            y = H * 0.56 + 20 * len(lines)
+            c.setFillColor(HexColor("#ffd84d"))
+            c.rect(60, y - 40 * len(lines) + 24, 6, 40 * len(lines), fill=1, stroke=0)
+            c.setFillColor(HexColor("#ffffff"))
+            c.setFont(f, 34)
+            for q in lines:
+                c.drawString(84, y, q)
+                y -= 40
+            c.setFillColor(HexColor("#b6bcc8"))
+            c.setFont("BL", 13)
+            y -= 8
+            who = p.video.get("channel") or ""
+            info = [f"{len(pages)} pages" + (f" from a {clock(p.video['duration'])} lecture" if p.video.get("duration") else "")]
+            if who:
+                info.insert(0, f"Lecture by {who}")
+                info.append(f"The content belongs to {who}. For personal study.")
+            if linked:
+                info.append("Tap the time on a page to open that moment in the video.")
+            for q in info:
+                c.setFont(face(q), 13)
+                c.drawString(84, y, q)
+                y -= 21
+            c.bookmarkPage("cover")
+            c.addOutlineEntry("Cover", "cover", 0)
+            c.showPage()
+
+        for k in range(toc):
+            c.setFillColor(ink)
+            c.setFont("BL-B", 22)
+            c.drawString(M + 18, H - 56, "Contents")
+            if k == 0:
+                c.bookmarkPage("toc")
+                c.addOutlineEntry("Contents", "toc", 0)
+            cw = (W - 2 * M - 70) / 2
+            for j, (name, sheet) in enumerate(groups[k * rows * 2 : (k + 1) * rows * 2]):
+                x, y = M + 18 + (j // rows) * (cw + 34), H - 92 - (j % rows) * 22
+                f = face(name)
+                c.setFillColor(ink)
+                c.setFont(f, 11)
+                c.drawString(x, y, short(name, f, 11, cw - 40))
+                c.setFillColor(soft)
+                c.setFont("BL", 10)
+                c.drawRightString(x + cw, y, str(first + sheet))
+                c.setStrokeColor(line)
+                c.setLineWidth(0.5)
+                c.line(x, y - 6, x + cw, y - 6)
+                c.linkRect("", f"s{sheet}", (x, y - 6, x + cw, y + 13), relative=0, Border="[0 0 0]")
+            c.showPage()
+
+        seen: set[str] = set()
+        for i, s in enumerate(sheets):
+            job.progress(i, len(sheets), f"page {i + 1} of {len(sheets)}")
+            c.bookmarkPage(f"s{i}")
+            for pg in s:
+                if has_sections and pg.section not in seen:
+                    c.addOutlineEntry(pg.section or "Start", f"s{i}", 0, closed=True)
+                    seen.add(pg.section)
+                c.addOutlineEntry(pg.title, f"s{i}", int(has_sections))
+            lead = s[0]
+            c.setFillColor(soft)
+            if lead.section and lead.section != lead.title:
+                f = face(lead.section)
+                c.setFont(f, 8.5)
+                c.drawString(M, H - 15, short(lead.section, f, 8.5, W * 0.6))
+            if o.per_page == 1:
+                f = face(lead.title, True)
+                c.setFillColor(ink)
+                c.setFont(f, 13)
+                c.drawString(M, H - 31, short(lead.title, f, 13, W - 2 * M - 110))
+                if o.times:
+                    _time(c, lead, url, W - M, H - 29, 9.5, accent)
+            c.setStrokeColor(line)
+            c.setLineWidth(0.6)
+            c.line(M, H - 37, W - M, H - 37)
+            c.setFillColor(soft)
+            c.setFont("BL", 8.5)
+            c.drawCentredString(W / 2, 10, str(first + i))
+            low = foot
+            notes = [x for x in s if o.notes and (x.note or not x.checked)]
+            if notes:
+                text = "  ".join((f"{x.title}: " if len(s) > 1 else "") + (x.note or "Part of this page stays covered by the presenter for the whole video.") for x in notes)
+                f = face(text)
+                rowsn = simpleSplit(text, f, 9, W - 2 * M - 18)[:4]
+                hh = 12 * len(rowsn) + 9
+                c.setFillColor(HexColor("#fff7dd"))
+                c.setStrokeColor(HexColor("#e6cd7a"))
+                c.roundRect(M, low - 2, W - 2 * M, hh, 4, fill=1, stroke=1)
+                c.setFillColor(HexColor("#4d3c00"))
+                c.setFont(f, 9)
+                for k, q in enumerate(rowsn):
+                    c.drawString(M + 9, low + hh - 14 - 12 * k, q)
+                low += hh + 5
+            for (x, y, w, h), pg in zip(_cells(o.per_page, len(s), M, low, W - 2 * M, H - head - low), s, strict=False):
+                cap = 14.0 if o.per_page > 1 else 0.0
+                im = picture(root, pg)
+                ih, iw = im.shape[:2]
+                z = min(w / iw, (h - cap) / ih)
+                dw, dh = iw * z, ih * z
+                px, py = x + (w - dw) / 2, y + (h - cap - dh) / 2 if o.per_page == 1 else y + h - cap - dh
+                limit = max_px if o.per_page == 1 else int(max_px * 0.62)
+                small = im if iw <= limit else cv2.resize(im, (limit, max(1, round(ih * limit / iw))), interpolation=cv2.INTER_AREA)
+                _ok, b = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, jpg, cv2.IMWRITE_JPEG_OPTIMIZE, 1])
+                c.drawImage(ImageReader(io.BytesIO(b.tobytes())), px, py, dw, dh)
+                if cap:
+                    c.setStrokeColor(line)
+                    c.rect(px, py, dw, dh, fill=0, stroke=1)
+                    f = face(pg.title, True)
+                    c.setFillColor(ink)
+                    c.setFont(f, 9)
+                    c.drawString(px, y + h - 10, short(pg.title, f, 9, dw - 60))
+                    if o.times:
+                        _time(c, pg, url, px + dw, y + h - 10, 8.5, accent)
+                if o.search:
+                    _text_layer(c, im, px, py, dh, z, pdfmetrics)
+            c.showPage()
+        c.save()
+        replace(tmp, out)
+    except PermissionError as e:
+        raise UserError(f"{out.name} is open in another program. Close it and try again.") from e
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    job.progress(1, 1)
+    return out
