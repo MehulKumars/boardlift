@@ -311,3 +311,14 @@ def _time(c: Any, pg: Page, url: str, right: float, y: float, size: float, color
     if to:
         w = c.stringWidth(s, "BL-B", size)
         c.linkURL(to, (right - w - 6, y - 5, right + 4, y + size + 3))
+
+
+def _cells(per: int, n: int, x: float, y: float, w: float, h: float) -> list[tuple[float, float, float, float]]:
+    g = 12.0
+    if per == 1:
+        return [(x, y, w, h)]
+    if per == 2:  # stacked: slides are wide, so this is larger than side by side
+        hh = (h - g) / 2
+        return [(x, y + hh + g, w, hh), (x, y, w, hh)]
+    ww, hh = (w - g) / 2, (h - g) / 2
+    return [(x + (k % 2) * (ww + g), y + (1 - k // 2) * (hh + g), ww, hh) for k in range(4)]
