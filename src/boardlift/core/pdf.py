@@ -300,3 +300,14 @@ def export(p: Project, root: Path, out: Path, o: Layout, job: Job) -> Path:
             os.unlink(tmp)
     job.progress(1, 1)
     return out
+
+
+def _time(c: Any, pg: Page, url: str, right: float, y: float, size: float, color: Any) -> None:
+    s = clock(pg.t)
+    c.setFillColor(color)
+    c.setFont("BL-B", size)
+    c.drawRightString(right, y, s)
+    to = moment(url, pg.t) if url else ""
+    if to:
+        w = c.stringWidth(s, "BL-B", size)
+        c.linkURL(to, (right - w - 6, y - 5, right + 4, y + size + 3))
