@@ -322,3 +322,26 @@ def _cells(per: int, n: int, x: float, y: float, w: float, h: float) -> list[tup
         return [(x, y + hh + g, w, hh), (x, y, w, hh)]
     ww, hh = (w - g) / 2, (h - g) / 2
     return [(x + (k % 2) * (ww + g), y + (1 - k // 2) * (hh + g), ww, hh) for k in range(4)]
+
+
+def _text_layer(c: Any, im: np.ndarray, px: float, py: float, dh: float, z: float, pm: Any) -> None:
+    """Invisible words on top of the picture, so search and copy work."""
+    lines = ocr.read(im)
+    if not lines:
+        return
+    c.saveState()  # or everything drawn afterwards would be invisible too
+    t = c.beginText()
+    t.setTextRenderMode(3)
+    for ln in lines:
+        for w in ln:
+            size = max(2.0, w.h * z)
+            f = font_for(w.text, "BL")
+            tw = pm.stringWidth(w.text, f, size)
+            if tw <= 0:
+                continue
+            t.setFont(f, size)
+            t.setHorizScale(100 * w.w * z / tw)
+            t.setTextOrigin(px + w.x * z, py + dh - (w.y + w.h * 0.85) * z)
+            t.textOut(w.text + " ")
+    c.drawText(t)
+    c.restoreState()
