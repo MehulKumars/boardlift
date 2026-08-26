@@ -25,3 +25,9 @@ GAP = 60
 INK, RED, BLUE, GREEN = (28, 30, 38), (196, 48, 43), (34, 84, 190), (28, 128, 84)
 
 
+def font(size: float, kind: str = "ui", weight: int = 400) -> ImageFont.FreeTypeFont:
+    if kind == "hand":
+        return ImageFont.truetype(str(FONTS / ("Kalam-Bold.ttf" if weight > 500 else "Kalam-Regular.ttf")), int(size * SS))
+    f = ImageFont.truetype(str(FONTS / "Figtree.ttf"), int(size * SS))
+    f.set_variation_by_axes([weight])
+    return f
