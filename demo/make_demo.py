@@ -63,3 +63,8 @@ class Page:
             for k, part in enumerate(s.split("\n")):
                 self.text(x + 24, y + k * size * 1.28, part, size, fill=fill)
             y += gap + (s.count("\n") * size * 1.28)
+
+
+def header(p: Page, title: str, color=(32, 74, 110)):
+    p.box(60, 44, 1800, 78, color)
+    p.text(90, 83, title, 38, 700, (255, 255, 255), "lm")
