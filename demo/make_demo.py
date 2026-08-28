@@ -135,3 +135,7 @@ def page_boundaries() -> Page:
             p.arrow((x + 240, y + 116), (x + 400, y + 116), (255, 255, 255), 8, 24)
         p.bullets(x + 44, 580, b, 25, 78)
     return p
+
+
+def page_blank() -> Page:
+    return Page((255, 255, 255))
