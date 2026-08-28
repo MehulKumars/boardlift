@@ -100,3 +100,38 @@ def page_layers() -> Page:
     p.bullets(904, 836, ["Plates float on the softer mantle below (asthenosphere).", "They move 2 to 10 cm a year, about as fast as nails grow.", "Oceanic crust is thin and dense; continental crust is thick and light.",
                          "Most earthquakes and volcanoes sit on plate edges."], 24, 46)
     return p
+
+
+def page_boundaries() -> Page:
+    p = Page((250, 250, 252))
+    header(p, "2.  Three kinds of plate boundary", (60, 84, 60))
+    cols = [("DIVERGENT", "Plates move apart", (222, 238, 224), ["Magma rises and cools\ninto new crust", "Makes mid-ocean ridges\nand rift valleys", "Example: Mid-Atlantic Ridge,\nEast African Rift"]),
+            ("CONVERGENT", "Plates push together", (252, 230, 218), ["Dense plate sinks under\nthe other (subduction)", "Makes trenches, volcanoes\nand fold mountains", "Example: Himalaya, Andes,\nJapan"]),
+            ("TRANSFORM", "Plates slide past", (222, 230, 246), ["No crust is made\nor destroyed", "Plates stick, then slip:\nstrong earthquakes", "Example: San Andreas Fault,\nNorth Anatolian Fault"])]
+    for i, (t, sub, c, b) in enumerate(cols):
+        x = 60 + i * 610
+        p.box(x, 160, 580, 840, (255, 255, 255), (176, 184, 196), 2, 10)
+        p.box(x, 160, 580, 70, c, (176, 184, 196), 2, 10)
+        p.text(x + 290, 195, t, 29, 800, INK, "mm")
+        p.text(x + 290, 262, sub, 25, 400, (84, 92, 106), "mm")
+        y, g, m = 350, (176, 148, 112), (226, 112, 62)
+        if i == 0:
+            p.box(x + 40, y + 100, 500, 60, m)
+            p.poly([(x + 40, y + 20), (x + 240, y + 20), (x + 262, y + 100), (x + 40, y + 100)], g, INK)
+            p.poly([(x + 340, y + 20), (x + 540, y + 20), (x + 540, y + 100), (x + 318, y + 100)], g, INK)
+            p.poly([(x + 262, y + 100), (x + 290, y + 34), (x + 318, y + 100)], m)
+            p.arrow((x + 190, y + 60), (x + 80, y + 60), (255, 255, 255), 8, 24)
+            p.arrow((x + 390, y + 60), (x + 500, y + 60), (255, 255, 255), 8, 24)
+        elif i == 1:
+            p.box(x + 40, y + 100, 500, 60, m)
+            p.poly([(x + 40, y + 40), (x + 280, y + 40), (x + 400, y + 160), (x + 320, y + 160), (x + 240, y + 92), (x + 40, y + 92)], (112, 132, 150), INK)
+            p.poly([(x + 286, y + 40), (x + 350, y - 24), (x + 400, y + 20), (x + 540, y + 20), (x + 540, y + 100), (x + 346, y + 100)], g, INK)
+            p.arrow((x + 80, y + 66), (x + 190, y + 66), (255, 255, 255), 8, 24)
+            p.arrow((x + 510, y + 60), (x + 410, y + 60), (255, 255, 255), 8, 24)
+        else:
+            p.poly([(x + 60, y + 10), (x + 520, y + 10), (x + 500, y + 74), (x + 40, y + 74)], g, INK)
+            p.poly([(x + 80, y + 82), (x + 540, y + 82), (x + 520, y + 150), (x + 60, y + 150)], (150, 160, 128), INK)
+            p.arrow((x + 330, y + 42), (x + 170, y + 42), (255, 255, 255), 8, 24)
+            p.arrow((x + 240, y + 116), (x + 400, y + 116), (255, 255, 255), 8, 24)
+        p.bullets(x + 44, 580, b, 25, 78)
+    return p
