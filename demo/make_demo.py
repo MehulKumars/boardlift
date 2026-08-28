@@ -68,3 +68,35 @@ class Page:
 def header(p: Page, title: str, color=(32, 74, 110)):
     p.box(60, 44, 1800, 78, color)
     p.text(90, 83, title, 38, 700, (255, 255, 255), "lm")
+
+
+def page_layers() -> Page:
+    p = Page()
+    header(p, "1.  Inside the Earth")
+    cx, cy = 430, 640
+    for r, c in ((372, (122, 88, 62)), (350, (206, 98, 60)), (262, (236, 142, 62)), (170, (247, 188, 78)), (92, (255, 232, 150))):
+        p.d.pieslice([(cx - r) * SS, (cy - r) * SS, (cx + r) * SS, (cy + r) * SS], 180, 360, fill=c)
+    p.line([(cx - 372, cy), (cx + 372, cy)], INK, 3)
+    for s, r, dy in (("Crust", 361, 0), ("Mantle", 306, 0), ("Outer core", 216, 0), ("Inner core", 60, 0)):
+        p.text(cx, cy - r + (22 if r > 200 else -14), s, 25 if r < 340 else 19, 700, (255, 255, 255) if r > 200 else INK, "mm")
+    p.text(cx, cy + 40, "A slice from the surface to the centre", 22, 400, (96, 102, 114), "ma")
+    x, y, cw = 900, 180, (230, 250, 420)
+    rows = [("Layer", "Thickness", "What it is like"), ("Crust", "5 to 70 km", "Thin, cold, brittle rock"), ("Mantle", "2,900 km", "Hot rock that flows slowly"),
+            ("Outer core", "2,200 km", "Liquid iron and nickel"), ("Inner core", "1,220 km radius", "Solid iron, as hot as the Sun's\nsurface")]
+    for i, r in enumerate(rows):
+        h = 96 if i == 4 else 70
+        xx = x
+        for w, s in zip(cw, r):
+            p.box(xx, y, w, h, (220, 232, 240) if i == 0 else (250, 251, 253), (150, 164, 180), 2)
+            for k, part in enumerate(s.split("\n")):
+                p.text(xx + 18, y + (35 if h == 70 else 33 + k * 32), part, 24, 700 if i == 0 or w == cw[0] else 400, INK, "lm")
+            xx += w
+        y += h
+    p.box(900, 590, 900, 150, (255, 244, 214), (214, 178, 92), 2, 8)
+    p.text(926, 612, "Lithosphere", 27, 700)
+    p.text(926, 652, "The crust plus the stiff top of the mantle. It is broken into", 24)
+    p.text(926, 686, "about 15 large pieces: the tectonic plates.", 24)
+    p.text(900, 790, "Remember", 27, 700, RED)
+    p.bullets(904, 836, ["Plates float on the softer mantle below (asthenosphere).", "They move 2 to 10 cm a year, about as fast as nails grow.", "Oceanic crust is thin and dense; continental crust is thick and light.",
+                         "Most earthquakes and volcanoes sit on plate edges."], 24, 46)
+    return p
