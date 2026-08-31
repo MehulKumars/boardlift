@@ -139,3 +139,25 @@ def page_boundaries() -> Page:
 
 def page_blank() -> Page:
     return Page((255, 255, 255))
+
+
+def page_evidence() -> Page:
+    p = Page()
+    header(p, "4.  How do we know the plates move?", (96, 60, 92))
+    items = [("1912", "Wegener", "Continents fit like\na jigsaw"), ("1950s", "Tharp, Heezen", "Map the ocean floor\nand its ridge"), ("1963", "Vine, Matthews", "Magnetic stripes on\nthe sea bed"), ("Today", "GPS", "Motion measured\nin millimetres")]
+    p.line([(150, 240), (1770, 240)], (150, 120, 148), 5)
+    for i, (a, b, c) in enumerate(items):
+        x = 230 + i * 470
+        p.d.ellipse([(x - 13) * SS, 227 * SS, (x + 13) * SS, 253 * SS], fill=(96, 60, 92))
+        p.text(x, 200, a, 30, 800, (96, 60, 92), "mm")
+        p.text(x, 284, b, 25, 700, INK, "ma")
+        for k, s in enumerate(c.split("\n")):
+            p.text(x, 320 + k * 31, s, 23, 400, (70, 76, 88), "ma")
+    p.box(60, 440, 860, 560, (246, 240, 246), (190, 168, 188), 2, 10)
+    p.text(90, 466, "Clues on land", 29, 700)
+    p.bullets(96, 526, ["The same fossils in South America and Africa\n(Mesosaurus, Glossopteris)", "Matching rock layers and mountain chains on\nboth sides of the Atlantic", "Marks of old ice sheets in places that are\nhot today, such as India", "Coal in Antarctica, which needs warm swamps"], 25, 70)
+    p.box(960, 440, 900, 560, (238, 244, 250), (164, 184, 206), 2, 10)
+    p.text(990, 466, "Clues under the sea", 29, 700)
+    p.bullets(996, 526, ["Crust is youngest at the ridge and older away from it", "Magnetic stripes are mirror images on each side", "Sediment is thin near the ridge and thick far away", "Deep trenches show where old crust sinks",
+                         "Oldest ocean floor: about 180 million years", "Oldest continental rock: about 4 billion years"], 25, 70)
+    return p
