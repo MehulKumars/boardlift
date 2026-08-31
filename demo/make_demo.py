@@ -161,3 +161,11 @@ def page_evidence() -> Page:
     p.bullets(996, 526, ["Crust is youngest at the ridge and older away from it", "Magnetic stripes are mirror images on each side", "Sediment is thin near the ridge and thick far away", "Deep trenches show where old crust sinks",
                          "Oldest ocean floor: about 180 million years", "Oldest continental rock: about 4 billion years"], 25, 70)
     return p
+
+
+# ---------------------------------------------------------------- ink on top of the pages
+class Ink:
+    """Something written live: fades in left to right between t0 and t0+dur, can be erased at t1."""
+
+    def __init__(self, page, t0, dur, box, img, mask, t1=None, highlight=False):
+        self.page, self.t0, self.dur, self.box, self.img, self.mask, self.t1, self.highlight = page, t0, dur, box, img, mask, t1, highlight
