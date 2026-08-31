@@ -182,3 +182,10 @@ def ink_text(page, t0, x, y, s, size=44, color=INK, dur=None, t1=None, weight=40
         d.text((4, int(k * size * SS * 1.4)), q, font=f, fill=255)
     mask = np.asarray(m, np.float32) / 255
     return Ink(page, t0, dur or max(.8, len(s) * .075), (x * SS, y * SS), np.full((h, w, 3), color, np.float32), mask, t1)
+
+
+def ink_shape(page, t0, draw, box, color=INK, dur=.8, t1=None):
+    x, y, w, h = (int(v * SS) for v in box)
+    m = Image.new("L", (w, h), 0)
+    draw(ImageDraw.Draw(m), SS)
+    return Ink(page, t0, dur, (x, y), np.full((h, w, 3), color, np.float32), np.asarray(m, np.float32) / 255, t1)
