@@ -169,3 +169,16 @@ class Ink:
 
     def __init__(self, page, t0, dur, box, img, mask, t1=None, highlight=False):
         self.page, self.t0, self.dur, self.box, self.img, self.mask, self.t1, self.highlight = page, t0, dur, box, img, mask, t1, highlight
+
+
+def ink_text(page, t0, x, y, s, size=44, color=INK, dur=None, t1=None, weight=400):
+    f = font(size, "hand", weight)
+    lines = s.split("\n")
+    w = max(int(f.getlength(q)) for q in lines) + 12
+    h = int(size * SS * 1.45) * len(lines) + 10
+    m = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(m)
+    for k, q in enumerate(lines):
+        d.text((4, int(k * size * SS * 1.4)), q, font=f, fill=255)
+    mask = np.asarray(m, np.float32) / 255
+    return Ink(page, t0, dur or max(.8, len(s) * .075), (x * SS, y * SS), np.full((h, w, 3), color, np.float32), mask, t1)
