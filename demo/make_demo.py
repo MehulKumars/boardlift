@@ -189,3 +189,16 @@ def ink_shape(page, t0, draw, box, color=INK, dur=.8, t1=None):
     m = Image.new("L", (w, h), 0)
     draw(ImageDraw.Draw(m), SS)
     return Ink(page, t0, dur, (x, y), np.full((h, w, 3), color, np.float32), np.asarray(m, np.float32) / 255, t1)
+
+
+def ink_arrow(page, t0, a, b, color=INK, t1=None, width=5):
+    x0, y0 = min(a[0], b[0]) - 24, min(a[1], b[1]) - 24
+    w, h = abs(a[0] - b[0]) + 48, abs(a[1] - b[1]) + 48
+
+    def go(d, s):
+        p, q = ((a[0] - x0) * s, (a[1] - y0) * s), ((b[0] - x0) * s, (b[1] - y0) * s)
+        d.line([p, q], 255, int(width * s))
+        t = math.atan2(q[1] - p[1], q[0] - p[0])
+        for k in (-.5, .5):
+            d.line([q, (q[0] - 20 * s * math.cos(t + k), q[1] - 20 * s * math.sin(t + k))], 255, int(width * s))
+    return ink_shape(page, t0, go, (x0, y0, w, h), color, .5, t1)
