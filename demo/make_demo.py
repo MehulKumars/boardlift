@@ -206,3 +206,9 @@ def ink_arrow(page, t0, a, b, color=INK, t1=None, width=5):
 
 def ink_ring(page, t0, x, y, w, h, color=RED, t1=None):
     return ink_shape(page, t0, lambda d, s: d.ellipse([6 * s, 6 * s, (w - 6) * s, (h - 6) * s], outline=255, width=int(4.5 * s)), (x, y, w, h), color, .7, t1)
+
+
+def ink_mark(page, t0, x, y, w, h=36, color=(255, 226, 92), t1=None):
+    i = ink_shape(page, t0, lambda d, s: d.rounded_rectangle([0, 0, w * s - 1, h * s - 1], 6 * s, fill=200), (x, y, w, h), color, .9, t1)
+    i.highlight = True
+    return i
