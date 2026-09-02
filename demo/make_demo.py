@@ -202,3 +202,7 @@ def ink_arrow(page, t0, a, b, color=INK, t1=None, width=5):
         for k in (-.5, .5):
             d.line([q, (q[0] - 20 * s * math.cos(t + k), q[1] - 20 * s * math.sin(t + k))], 255, int(width * s))
     return ink_shape(page, t0, go, (x0, y0, w, h), color, .5, t1)
+
+
+def ink_ring(page, t0, x, y, w, h, color=RED, t1=None):
+    return ink_shape(page, t0, lambda d, s: d.ellipse([6 * s, 6 * s, (w - 6) * s, (h - 6) * s], outline=255, width=int(4.5 * s)), (x, y, w, h), color, .7, t1)
