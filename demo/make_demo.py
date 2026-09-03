@@ -212,3 +212,36 @@ def ink_mark(page, t0, x, y, w, h=36, color=(255, 226, 92), t1=None):
     i = ink_shape(page, t0, lambda d, s: d.rounded_rectangle([0, 0, w * s - 1, h * s - 1], 6 * s, fill=200), (x, y, w, h), color, .9, t1)
     i.highlight = True
     return i
+
+
+PAGES = [page_layers, page_boundaries, page_blank, page_evidence]
+HANDWRITING = [
+    # on slide 1
+    ink_mark(0, 12, 922, 650, 640), ink_mark(0, 14, 922, 684, 440), ink_ring(0, 17, 1122, 258, 200, 60), ink_mark(0, 20, 924, 878, 330),
+    # slide 3: the whiteboard
+    ink_text(2, 46, 700, 50, "Why do plates move?", 62, INK, 2.2, weight=700),
+    ink_arrow(2, 49, (880, 160), (480, 250)), ink_arrow(2, 49.6, (960, 160), (960, 250)), ink_arrow(2, 50.2, (1040, 160), (1440, 250)),
+    ink_text(2, 51, 300, 270, "1. Slab pull", 48, RED, weight=700), ink_text(2, 53, 250, 350, "cold, heavy plate sinks\nand drags the rest along", 38),
+    ink_text(2, 57, 800, 270, "2. Ridge push", 48, BLUE, weight=700), ink_text(2, 59, 770, 350, "new crust is high and hot,\nso it slides downhill", 38),
+    ink_text(2, 63, 1330, 270, "3. Convection", 48, GREEN, weight=700), ink_text(2, 65, 1290, 350, "hot rock rises,\ncool rock sinks", 38),
+    ink_text(2, 69, 250, 490, "strongest force!", 40, RED, weight=700), ink_ring(2, 71, 226, 478, 360, 80),
+    # a worked example that gets erased again
+    ink_text(2, 74, 250, 640, "Example: Atlantic is 5,000 km wide", 42, BLUE, 2.4, t1=93), ink_text(2, 78, 250, 710, "speed = 2.5 cm a year", 42, INK, t1=93.4),
+    ink_text(2, 81, 250, 780, "time = 5,000 km / 2.5 cm = 200 million years", 42, INK, 3, t1=93.8), ink_ring(2, 86, 770, 772, 420, 74, RED, t1=94),
+    ink_text(2, 96, 250, 660, "Plate sizes:", 46, INK, weight=700), ink_text(2, 98, 250, 735, "Pacific = largest", 40), ink_text(2, 100, 250, 800, "Juan de Fuca = one of the smallest", 40, dur=2),
+    # slide 4
+    ink_mark(3, 112, 120, 528, 520), ink_mark(3, 115, 1020, 666, 560), ink_text(3, 118, 700, 880, "Pangaea!", 50, RED, weight=700), ink_ring(3, 120, 1000, 800, 590, 60),
+]
+# (time, page, zoom, centre x, centre y): the camera eases between these
+CAMERA = [(0, -1, 1, 960, 540), (4, -1, 1, 960, 540), (4.01, 0, 1, 960, 540), (9, 0, 1, 960, 540), (10, 0, 1.6, 1290, 720), (22, 0, 1.6, 1290, 720), (23, 0, 1, 960, 540), (27, 0, 1, 960, 540),
+          (28, 1, 1, 960, 540), (43, 1, 1, 960, 540), (44.2, 2, 1, 960, 540), (72.5, 2, 1, 960, 540), (73.5, 2, 1.25, 820, 660), (92, 2, 1.25, 820, 660), (102, 2, 1.25, 820, 660), (103, 2, 1, 960, 540), (105, 2, 1, 960, 540),
+          (106.2, 3, 1, 960, 540), (124, 3, 1, 960, 540), (125.5, 1, 1, 960, 540), (132, 1, 1, 960, 540), (133.5, 3, 1, 960, 540), (140, 3, 1, 960, 540)]
+LENGTH = 140.0
+# (time, horizontal shift, arm raise): the presenter leans left now and then, which is when hidden words show
+PRESENTER = [(0, 0, 0), (12, 0, .2), (16, -30, .9), (20, 10, 0), (30, 0, .3), (34, -300, .8), (37, -300, .2), (40, 0, 0), (60, 10, .4), (80, 30, .7), (90, 0, 0), (109, 0, .2), (113, -360, .5), (117, -360, .9), (121, 0, .1), (130, 20, .5), (140, 0, 0)]
+
+
+def ease(a, b, u):
+    u = min(max(u, 0), 1)
+    u = u * u * (3 - 2 * u)
+    return a + (b - a) * u
