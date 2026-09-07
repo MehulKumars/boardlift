@@ -253,3 +253,43 @@ def at(track, t):
             u = (t - a[0]) / max(b[0] - a[0], 1e-6)
             return [ease(p, q, u) for p, q in zip(a[1:], b[1:])]
     return list(track[-1][1:])
+
+
+def presenter(t: float, dx: float, arm: float) -> np.ndarray:
+    """A friendly cartoon teacher in an office chair, RGBA, 620x600."""
+    s = 2
+    im = Image.new("RGBA", (620 * s, 600 * s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    sway, nod = 5 * math.sin(t * 1.3), 4 * math.sin(t * 2.1)
+
+    def e(x, y, rx, ry, c):
+        d.ellipse([(x - rx) * s, (y - ry) * s, (x + rx) * s, (y + ry) * s], fill=c)
+    hoodie, dark, skin, shade, hair = (52, 66, 92), (40, 52, 74), (201, 148, 112), (178, 126, 94), (38, 30, 30)
+    cx = 320 + sway
+    d.rounded_rectangle([168 * s, 190 * s, 474 * s, 620 * s], 46 * s, fill=(34, 36, 42))
+    d.polygon([(x * s, y * s) for x, y in [(cx - 150, 620), (cx - 138, 420), (cx - 70, 344), (cx + 70, 344), (cx + 138, 420), (cx + 150, 620)]], fill=hoodie)
+    e(cx - 98, 420, 60, 74, hoodie)
+    e(cx + 98, 420, 60, 74, hoodie)
+    d.rectangle([(cx - 28) * s, 290 * s, (cx + 28) * s, 366 * s], fill=shade)
+    d.polygon([(x * s, y * s) for x, y in [(cx - 54, 346), (cx, 400), (cx + 54, 346), (cx + 40, 336), (cx, 372), (cx - 40, 336)]], fill=dark)
+    hx, hy = cx + sway * .6, 226 + nod
+    e(hx, hy - 22, 88, 92, hair)
+    e(hx - 74, hy + 8, 14, 20, shade)
+    e(hx + 74, hy + 8, 14, 20, shade)
+    e(hx, hy + 8, 72, 86, skin)
+    d.pieslice([(hx - 82) * s, (hy - 112) * s, (hx + 82) * s, (hy + 20) * s], 180, 360, fill=hair)
+    for k in (-27, 27):
+        e(hx + k, hy + 6, 15, 15, (250, 250, 250))
+        e(hx + k + 2, hy + 8, 6, 7, (40, 34, 34))
+        d.ellipse([(hx + k - 22) * s, (hy - 16) * s, (hx + k + 22) * s, (hy + 28) * s], outline=(34, 34, 40), width=4 * s)
+    d.line([(hx - 6) * s, (hy + 5) * s, (hx + 6) * s, (hy + 5) * s], fill=(34, 34, 40), width=4 * s)
+    op = 5 + 7 * abs(math.sin(t * 5.3))
+    e(hx, hy + 52, 18, op, (122, 48, 48))
+    ax, ay = cx - 150 - 60 * arm, 500 - 190 * arm
+    d.line([((cx - 126) * s, 440 * s), ((cx - 178) * s, 540 * s), (ax * s, ay * s)], fill=hoodie, width=62 * s, joint="curve")
+    e(cx - 178, 540, 31, 31, hoodie)
+    e(ax, ay, 33, 33, skin)
+    for k in range(4):
+        a = math.radians(-120 + k * 22)
+        d.line([(ax * s, ay * s), ((ax + 50 * math.cos(a)) * s, (ay + 50 * math.sin(a)) * s)], fill=skin, width=15 * s)
+    return np.asarray(im.resize((620, 600), Image.LANCZOS), np.float32)
