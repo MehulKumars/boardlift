@@ -245,3 +245,11 @@ def ease(a, b, u):
     u = min(max(u, 0), 1)
     u = u * u * (3 - 2 * u)
     return a + (b - a) * u
+
+
+def at(track, t):
+    for a, b in itertools.pairwise(track):
+        if a[0] <= t <= b[0]:
+            u = (t - a[0]) / max(b[0] - a[0], 1e-6)
+            return [ease(p, q, u) for p, q in zip(a[1:], b[1:])]
+    return list(track[-1][1:])
