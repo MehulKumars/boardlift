@@ -293,3 +293,11 @@ def presenter(t: float, dx: float, arm: float) -> np.ndarray:
         a = math.radians(-120 + k * 22)
         d.line([(ax * s, ay * s), ((ax + 50 * math.cos(a)) * s, (ay + 50 * math.sin(a)) * s)], fill=skin, width=15 * s)
     return np.asarray(im.resize((620, 600), Image.LANCZOS), np.float32)
+
+
+def title_card() -> np.ndarray:
+    im = Image.new("RGB", (W * SS, H * SS), (18, 22, 30))
+    d = ImageDraw.Draw(im)
+    d.text((W * SS / 2, H * SS / 2 - 70), "PLATE TECTONICS", font=font(112, weight=900), fill=(255, 255, 255), anchor="mm")
+    d.text((W * SS / 2, H * SS / 2 + 110), "Earth science in one lesson", font=font(44), fill=(255, 214, 92), anchor="mm")
+    return np.asarray(im, np.float32)
