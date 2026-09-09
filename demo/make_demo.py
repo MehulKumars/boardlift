@@ -301,3 +301,72 @@ def title_card() -> np.ndarray:
     d.text((W * SS / 2, H * SS / 2 - 70), "PLATE TECTONICS", font=font(112, weight=900), fill=(255, 255, 255), anchor="mm")
     d.text((W * SS / 2, H * SS / 2 + 110), "Earth science in one lesson", font=font(44), fill=(255, 214, 92), anchor="mm")
     return np.asarray(im, np.float32)
+
+
+def render(out: Path, fps: int = 12, scale: float = 1.0, presenter_on: bool = True, length: float = LENGTH):
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        import imageio_ffmpeg
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    base = [np.asarray(p().im, np.float32) for p in PAGES]
+    card = title_card()
+    vw, vh = int(W * scale) // 2 * 2, int(H * scale) // 2 * 2
+    out.parent.mkdir(parents=True, exist_ok=True)
+    px = subprocess.Popen([ffmpeg, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{vw}x{vh}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+                           "-pix_fmt", "yuv420p", "-g", str(fps * 4), "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
+    cache: dict[int, tuple[tuple, np.ndarray]] = {}
+
+    def page(i: int, t: float) -> np.ndarray:
+        live = tuple((k, round(min(max((t - n.t0) / n.dur, 0), 1), 3)) for k, n in enumerate(HANDWRITING) if n.page == i and n.t0 <= t and (n.t1 is None or t < n.t1))
+        if i in cache and cache[i][0] == live:
+            return cache[i][1]
+        a = base[i].copy()
+        for k, u in live:
+            n = HANDWRITING[k]
+            h, w = n.mask.shape
+            x, y = int(n.box[0]), int(n.box[1])
+            w2 = min(int(w * u) + 1, w)
+            r, m = a[y:y + h, x:x + w2], n.mask[: a.shape[0] - y, :w2, None]
+            c = n.img[: r.shape[0], :w2]
+            r[:] = r * (1 - m) + (r * c / 255 if n.highlight else c) * m
+        cache[i] = (live, a)
+        return a
+
+    total = int(length * fps)
+    for f in range(total):
+        t = f / fps
+        i, zoom, cx, cy = at(CAMERA, t)
+        if i < 0:
+            frame = cv2.resize(card, (vw, vh), interpolation=cv2.INTER_AREA)
+        else:
+            # pages sit under each other like in a PDF viewer; a fractional page index scrolls between them
+            lo, hi = math.floor(i + 1e-6), math.ceil(i - 1e-6)
+            vis = np.full((vh, vw, 3), (46, 50, 58), np.float32)
+            for k in {max(0, min(lo, 3)), max(0, min(hi, 3))} | ({1, 2} if hi - lo == 0 and lo not in (0, 1, 2, 3) else set()):
+                oy = (k - i) * (H + GAP)
+                f_ = zoom * vw / W
+                M = np.float32([[f_ / SS, 0, vw / 2 - cx * f_], [0, f_ / SS, vh / 2 - (cy - oy) * f_]])
+                src = page(k, t)
+                if f_ / SS < .75:
+                    src = cv2.resize(src, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+                    M[:, :2] *= 2
+                part = cv2.warpAffine(src, M, (vw, vh), flags=cv2.INTER_LINEAR, borderValue=(-1, -1, -1))
+                ok = part[..., 0] >= 0
+                vis[ok] = part[ok]
+            frame = vis
+            if presenter_on:
+                dx, arm = at(PRESENTER, t)
+                q = presenter(t, dx, arm)
+                q = cv2.resize(q, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale != 1 else q
+                x0, y0 = int((1270 + dx) * scale), vh - q.shape[0]
+                x1 = min(vw, x0 + q.shape[1])
+                r = frame[y0:, x0:x1]
+                al = q[:, : x1 - x0, 3:] / 255
+                r[:] = r * (1 - al) + q[:, : x1 - x0, :3] * al
+        px.stdin.write(np.clip(frame, 0, 255).astype(np.uint8).tobytes())
+        if f % (fps * 10) == 0:
+            print(f"\r{t:5.0f} / {length:.0f} s", end="", file=sys.stderr)
+    px.stdin.close()
+    if px.wait():
+        raise SystemExit("ffmpeg failed")
+    print(file=sys.stderr)
