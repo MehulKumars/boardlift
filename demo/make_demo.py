@@ -370,3 +370,14 @@ def render(out: Path, fps: int = 12, scale: float = 1.0, presenter_on: bool = Tr
     if px.wait():
         raise SystemExit("ffmpeg failed")
     print(file=sys.stderr)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("out", type=Path, nargs="?", default=Path("demo/plate-tectonics.mp4"))
+    ap.add_argument("--fps", type=int, default=12)
+    ap.add_argument("--scale", type=float, default=1.0, help="1.0 is 1920x1080")
+    ap.add_argument("--length", type=float, default=LENGTH)
+    ap.add_argument("--no-presenter", action="store_true")
+    a = ap.parse_args()
+    render(a.out, a.fps, a.scale, not a.no_presenter, a.length)
