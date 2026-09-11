@@ -11,3 +11,10 @@ from boardlift.core.model import Options, Store
 pytestmark = pytest.mark.slow
 
 
+@pytest.fixture(scope="module")
+def lecture(tmp_path_factory):
+    import make_demo
+
+    f = tmp_path_factory.mktemp("video") / "plate-tectonics.mp4"
+    make_demo.render(f, fps=6, scale=0.6667)
+    return f
