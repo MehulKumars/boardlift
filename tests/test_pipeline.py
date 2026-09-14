@@ -18,3 +18,9 @@ def lecture(tmp_path_factory):
     f = tmp_path_factory.mktemp("video") / "plate-tectonics.mp4"
     make_demo.render(f, fps=6, scale=0.6667)
     return f
+
+
+def convert(lecture, tmp_path, **o):
+    st = Store(tmp_path)
+    p = st.new("demo", str(lecture), Options(**o))
+    return st, pipeline.run(p, st, Job())
