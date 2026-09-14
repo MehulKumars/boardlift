@@ -24,3 +24,17 @@ def convert(lecture, tmp_path, **o):
     st = Store(tmp_path)
     p = st.new("demo", str(lecture), Options(**o))
     return st, pipeline.run(p, st, Job())
+
+
+def check(st, p):
+    slides = [x for x in p.pages if x.include and x.kind == "slide"]
+    assert len(slides) == 4
+    assert [round(x.t) for x in slides] == sorted(round(x.t) for x in slides)
+    assert sum(len(x.visits) > 1 for x in slides) == 2  # two slides were shown again later
+    notes = [x for x in p.pages if x.kind == "erased"]
+    assert len(notes) == 1
+    assert 80 < notes[0].t < 96
+    assert any(x.reason == "Title card" for x in p.pages)
+    out = pdf.export(p, st.dir(p.id), st.root / "out.pdf", pdf.Layout(), Job())
+    assert out.stat().st_size > 50_000
+    assert not (st.dir(p.id) / "work").exists()
