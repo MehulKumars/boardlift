@@ -46,3 +46,13 @@ def test_presenter_is_removed(lecture, tmp_path):
     check(st, p)
     assert lecture.is_file()  # the video belongs to the user and is never touched
     assert sum(not x.checked for x in p.pages if x.include) <= 2  # two spots are never visible at this frame rate
+
+
+def test_cancel_stops_quickly(lecture, tmp_path):
+    st = Store(tmp_path)
+    p = st.new("demo", str(lecture), Options(presenter=False))
+    job = Job(lambda e: job.cancel() if e.get("stage") == "slides" else None)
+    with pytest.raises(Cancelled):
+        pipeline.run(p, st, job)
+    pipeline.clean_up(st.dir(p.id))
+    assert not (st.dir(p.id) / "work").exists()
