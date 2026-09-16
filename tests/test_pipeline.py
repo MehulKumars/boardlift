@@ -38,3 +38,11 @@ def check(st, p):
     out = pdf.export(p, st.dir(p.id), st.root / "out.pdf", pdf.Layout(), Job())
     assert out.stat().st_size > 50_000
     assert not (st.dir(p.id) / "work").exists()
+
+
+@pytest.mark.skipif(not presenter.model_ready(), reason="the presenter model isn't downloaded")
+def test_presenter_is_removed(lecture, tmp_path):
+    st, p = convert(lecture, tmp_path)
+    check(st, p)
+    assert lecture.is_file()  # the video belongs to the user and is never touched
+    assert sum(not x.checked for x in p.pages if x.include) <= 2  # two spots are never visible at this frame rate
