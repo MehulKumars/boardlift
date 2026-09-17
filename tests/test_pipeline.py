@@ -56,3 +56,13 @@ def test_cancel_stops_quickly(lecture, tmp_path):
         pipeline.run(p, st, job)
     pipeline.clean_up(st.dir(p.id))
     assert not (st.dir(p.id) / "work").exists()
+
+
+def test_clean_lecture_without_presenter(tmp_path):
+    import make_demo
+
+    f = tmp_path / "v.mp4"
+    make_demo.render(f, fps=6, scale=0.6667, presenter_on=False)
+    st, p = convert(f, tmp_path / "home", presenter=False, detail="balanced")
+    check(st, p)
+    shutil.rmtree(tmp_path / "home")
