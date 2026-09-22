@@ -17,3 +17,16 @@ from ..core.model import Project, Store
 log = logging.getLogger("boardlift")
 
 
+class Runner:
+    def __init__(self, store: Store):
+        self.store = store
+        self.waiting: deque[str] = deque()
+        self.now: str | None = None
+        self.job: Job | None = None
+        self.state: dict[str, dict[str, Any]] = {}  # last known progress per project, for a page that is opened later
+        self.listeners: set[asyncio.Queue] = set()
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self.wake = threading.Event()
+        self.lock = threading.Lock()
+        self.stop = False
+        self.thread = threading.Thread(target=self._work, name="boardlift-worker", daemon=True)
