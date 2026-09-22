@@ -30,3 +30,12 @@ class Runner:
         self.lock = threading.Lock()
         self.stop = False
         self.thread = threading.Thread(target=self._work, name="boardlift-worker", daemon=True)
+
+    def start(self, loop: asyncio.AbstractEventLoop) -> None:
+        self.loop = loop
+        # a project that was running when the app closed can't continue by itself
+        for p in self.store.all():
+            if p.status in ("working", "paused", "new"):
+                p.status, p.error = "cancelled", "Boardlift was closed while this was running."
+                self.store.save(p)
+        self.thread.start()
