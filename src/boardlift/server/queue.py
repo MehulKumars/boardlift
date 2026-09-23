@@ -62,3 +62,11 @@ class Runner:
                 with contextlib.suppress(asyncio.QueueEmpty):
                     q.get_nowait()
             q.put_nowait(msg)
+
+    # ---- control
+    def add(self, pid: str) -> None:
+        with self.lock:
+            if pid != self.now and pid not in self.waiting:
+                self.waiting.append(pid)
+        self.state.pop(pid, None)
+        self.wake.set()
