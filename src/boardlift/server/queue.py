@@ -55,3 +55,10 @@ class Runner:
         if self.loop and not self.loop.is_closed():
             with contextlib.suppress(RuntimeError):
                 self.loop.call_soon_threadsafe(self._fan, msg)
+
+    def _fan(self, msg: dict[str, Any]) -> None:
+        for q in list(self.listeners):
+            if q.full():  # a sleeping tab; it reloads the state when it wakes up
+                with contextlib.suppress(asyncio.QueueEmpty):
+                    q.get_nowait()
+            q.put_nowait(msg)
