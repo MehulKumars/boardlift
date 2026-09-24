@@ -91,3 +91,10 @@ class Runner:
         job.pause() if on else job.resume()
         self.send(pid, {"type": "status", "status": "paused" if on else "working"})
         return True
+
+    def gentle(self, pid: str, on: bool) -> bool:
+        job = self.job if self.now == pid else None
+        if not job:
+            return False
+        job.gentle = on
+        return True
