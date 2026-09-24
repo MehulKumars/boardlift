@@ -70,3 +70,16 @@ class Runner:
                 self.waiting.append(pid)
         self.state.pop(pid, None)
         self.wake.set()
+
+    def cancel(self, pid: str) -> None:
+        with self.lock:
+            if pid in self.waiting:
+                self.waiting.remove(pid)
+                p = self.store.load(pid)
+                p.status = "cancelled"
+                self.store.save(p)
+                self.send(pid, {"type": "status", "status": "cancelled"})
+                return
+            job = self.job if self.now == pid else None
+        if job:
+            job.cancel()
