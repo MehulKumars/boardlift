@@ -98,3 +98,8 @@ class Runner:
             return False
         job.gentle = on
         return True
+
+    def status(self, pid: str) -> str | None:
+        if pid == self.now:
+            return "paused" if self.job and self.job.paused else "working"
+        return "queued" if pid in self.waiting else None
