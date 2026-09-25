@@ -103,3 +103,10 @@ class Runner:
         if pid == self.now:
             return "paused" if self.job and self.job.paused else "working"
         return "queued" if pid in self.waiting else None
+
+    def close(self) -> None:
+        self.stop = True
+        if self.job:
+            self.job.cancel()
+        self.wake.set()
+        self.thread.join(8)
