@@ -110,3 +110,21 @@ class Runner:
             self.job.cancel()
         self.wake.set()
         self.thread.join(8)
+
+    # ---- the worker thread
+    def _work(self) -> None:
+        while not self.stop:
+            self.wake.wait()
+            self.wake.clear()
+            while self.waiting and not self.stop:
+                with self.lock:
+                    pid = self.waiting.popleft()
+                    self.now = pid
+                try:
+                    self._one(self.store.load(pid))
+                except KeyError:  # deleted while waiting
+                    pass
+                except Exception:
+                    log.exception("worker")
+                finally:
+                    self.now, self.job = None, None
