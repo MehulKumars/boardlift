@@ -128,3 +128,32 @@ class Runner:
                     log.exception("worker")
                 finally:
                     self.now, self.job = None, None
+
+    def _one(self, p: Project) -> None:
+        self.job = Job(lambda e: self.send(p.id, e), gentle=p.options.gentle)
+        p.status, p.error, p.pages = "working", "", []
+        self.store.save(p)
+        self.send(p.id, {"type": "status", "status": "working"})
+        t = time.monotonic()
+        try:
+            pipeline.run(p, self.store, self.job)
+            p.status = "done"
+        except Cancelled:
+            p.status = "cancelled"
+        except UserError as e:
+            p.status, p.error = "failed", str(e)
+        except MemoryError:
+            p.status, p.error = "failed", "The PC ran out of memory. Close other programs, or choose the Fast setting."
+        except OSError as e:
+            log.exception("job %s", p.id)
+            full = getattr(e, "errno", 0) == 28 or getattr(e, "winerror", 0) == 112
+            p.status, p.error = "failed", "The disk is full." if full else "A file couldn't be read or written. Details are in boardlift.log."
+        except Exception:
+            log.exception("job %s", p.id)
+            p.status, p.error = "failed", "Something went wrong inside Boardlift. Details are in boardlift.log."
+        finally:
+            set_priority(False)
+        if p.status != "done":
+            pipeline.clean_up(self.store.dir(p.id))
+        self.store.save(p)
+        self.send(p.id, {"type": "status", "status": p.status, "error": p.error, "pages": len(p.pages), "seconds": round(time.monotonic() - t)})
