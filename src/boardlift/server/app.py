@@ -33,3 +33,18 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 MAX_JSON = 2_000_000
 
 
+class LocalOnly(BaseHTTPMiddleware):
+    """Other websites must not be able to talk to the app through the user's browser (DNS rebinding, CSRF)."""
+
+    async def dispatch(self, request: Request, call_next):
+        host = (request.headers.get("host") or "").rsplit(":", 1)[0].strip("[]")
+        if host not in ("127.0.0.1", "localhost", "::1", "testserver"):
+            return JSONResponse({"error": "Boardlift only answers on this PC."}, 403)
+        origin = request.headers.get("origin")
+        if request.method not in ("GET", "HEAD") and origin and urlparse(origin).netloc != request.headers.get("host"):
+            return JSONResponse({"error": "Request from another site refused."}, 403)
+        r = await call_next(request)
+        r.headers["X-Content-Type-Options"] = "nosniff"
+        r.headers["Referrer-Policy"] = "no-referrer"
+        r.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+        return r
