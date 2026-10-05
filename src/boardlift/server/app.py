@@ -308,3 +308,23 @@ def create_app(store: Store | None = None) -> Starlette:
     )
     app.state.runner, app.state.store = run, store
     return app
+
+
+def _edit(pg: Page, d: dict) -> None:
+    if isinstance(d.get("title"), str):
+        pg.title = d["title"].strip()[:200] or pg.title
+    if isinstance(d.get("note"), str):
+        pg.note = d["note"].strip()[:1000]
+    if isinstance(d.get("include"), bool):
+        pg.include = d["include"]
+        if pg.include:
+            pg.reason = ""
+        elif not pg.reason:
+            pg.reason = "Left out by you"
+    if "crop" in d:
+        c = d["crop"]
+        if c is None:
+            pg.crop = None
+        elif isinstance(c, list) and len(c) == 4 and all(isinstance(x, int | float) for x in c):
+            x0, y0, x1, y1 = (min(1.0, max(0.0, float(x))) for x in c)
+            pg.crop = [x0, y0, x1, y1] if x1 - x0 > 0.03 and y1 - y0 > 0.03 else None
