@@ -22,3 +22,12 @@ def app(tmp_path):
     st.save(p)
     with TestClient(create_app(st)) as c:
         yield c
+
+
+def test_pages_and_files(app):
+    assert app.get("/").status_code == 200
+    d = app.get("/api/projects/demo").json()
+    assert [x["title"] for x in d["list"]] == ["Page 1", "Page 2", "Page 3"]
+    assert app.get("/files/demo/p0001.thumb.jpg").headers["content-type"] == "image/jpeg"
+    for bad in ("project.json", "..%2Fdemo%2Fproject.json", "p0001.jpg%00", "work/x.jpg"):
+        assert app.get(f"/files/demo/{bad}").status_code == 404
