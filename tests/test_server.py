@@ -37,3 +37,13 @@ def test_other_sites_are_locked_out(app):
     assert app.get("/api/projects", headers={"host": "evil.example"}).status_code == 403
     assert app.post("/api/projects", json={"source": "x"}, headers={"origin": "https://evil.example"}).status_code == 403
     assert app.get("/api/projects", headers={"host": "127.0.0.1:5000"}).status_code == 200
+
+
+def test_edit_and_order(app):
+    r = app.patch("/api/projects/demo", json={"pages": {"p0002": {"title": " New ", "include": False, "crop": [0.1, 0.1, 0.9, 2]}}, "order": ["p0003", "p0001", "p0002"]}).json()
+    assert [x["id"] for x in r["list"]] == ["p0003", "p0001", "p0002"]
+    last = r["list"][2]
+    assert (last["title"], last["include"], last["reason"], last["crop"]) == ("New", False, "Left out by you", [0.1, 0.1, 0.9, 1.0])
+    r = app.patch("/api/projects/demo", json={"order": ["p0001"], "pages": {"p0002": {"crop": [0.5, 0.5, 0.5, 0.5]}}}).json()
+    assert len(r["list"]) == 3
+    assert r["list"][2]["crop"] is None
