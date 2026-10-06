@@ -31,3 +31,9 @@ def test_pages_and_files(app):
     assert app.get("/files/demo/p0001.thumb.jpg").headers["content-type"] == "image/jpeg"
     for bad in ("project.json", "..%2Fdemo%2Fproject.json", "p0001.jpg%00", "work/x.jpg"):
         assert app.get(f"/files/demo/{bad}").status_code == 404
+
+
+def test_other_sites_are_locked_out(app):
+    assert app.get("/api/projects", headers={"host": "evil.example"}).status_code == 403
+    assert app.post("/api/projects", json={"source": "x"}, headers={"origin": "https://evil.example"}).status_code == 403
+    assert app.get("/api/projects", headers={"host": "127.0.0.1:5000"}).status_code == 200
