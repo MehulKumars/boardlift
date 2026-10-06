@@ -47,3 +47,12 @@ def test_edit_and_order(app):
     r = app.patch("/api/projects/demo", json={"order": ["p0001"], "pages": {"p0002": {"crop": [0.5, 0.5, 0.5, 0.5]}}}).json()
     assert len(r["list"]) == 3
     assert r["list"][2]["crop"] is None
+
+
+def test_export_with_any_title(app):
+    titles = {"p0001": {"title": "मौद्रिक नीति", "note": "long " * 180}, "p0002": {"title": "日本語のタイトル 😀"}, "p0003": {"title": "x" * 200}}
+    app.patch("/api/projects/demo", json={"title": 'A/B: "C"?', "pages": titles})
+    for o in ({}, {"per_page": 4, "paper": "letter"}, {"paper": "screen", "cover": False, "quality": "print"}, {"paper": "nonsense", "per_page": 99}):
+        r = app.post("/api/projects/demo/export", json=o)
+        assert r.status_code == 200, r.text
+        assert app.get(r.json()["url"]).status_code == 200
