@@ -64,3 +64,12 @@ def test_export(app):
     assert app.get(r.json()["url"]).content[:5] == b"%PDF-"
     app.patch("/api/projects/demo", json={"pages": {f"p000{i}": {"include": False} for i in (1, 2, 3)}})
     assert "left out" in app.post("/api/projects/demo/export", json={}).json()["error"]
+
+
+def test_bad_sources(app, tmp_path):
+    (tmp_path / "notes.txt").write_text("x")
+    assert app.post("/api/projects", json={"source": ""}).status_code == 400
+    assert app.post("/api/projects", json={"source": "C:/nope.mp4"}).status_code == 400
+    assert "format" in app.post("/api/projects", json={"source": str(tmp_path / "notes.txt")}).json()["error"]
+    assert app.put("/api/upload?name=virus.exe", content=b"x").status_code == 400
+    assert app.post("/api/projects", content=b"[1]").status_code == 400
