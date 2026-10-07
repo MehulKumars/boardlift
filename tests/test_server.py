@@ -56,3 +56,11 @@ def test_export_with_any_title(app):
         r = app.post("/api/projects/demo/export", json=o)
         assert r.status_code == 200, r.text
         assert app.get(r.json()["url"]).status_code == 200
+
+
+def test_export(app):
+    r = app.post("/api/projects/demo/export", json={"per_page": 2, "search": False})
+    assert r.status_code == 200
+    assert app.get(r.json()["url"]).content[:5] == b"%PDF-"
+    app.patch("/api/projects/demo", json={"pages": {f"p000{i}": {"include": False} for i in (1, 2, 3)}})
+    assert "left out" in app.post("/api/projects/demo/export", json={}).json()["error"]
