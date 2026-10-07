@@ -73,3 +73,16 @@ def test_bad_sources(app, tmp_path):
     assert "format" in app.post("/api/projects", json={"source": str(tmp_path / "notes.txt")}).json()["error"]
     assert app.put("/api/upload?name=virus.exe", content=b"x").status_code == 400
     assert app.post("/api/projects", content=b"[1]").status_code == 400
+
+
+def test_a_broken_video_fails_with_a_reason(app):
+    pid = app.put("/api/upload?name=my_talk.mp4", content=b"this is not a video").json()["id"]
+    for _ in range(100):
+        d = app.get(f"/api/projects/{pid}").json()
+        if d["status"] == "failed":
+            break
+        time.sleep(0.1)
+    assert d["title"] == "My talk"
+    assert "video" in d["error"]
+    assert app.delete(f"/api/projects/{pid}").status_code == 204
+    assert app.get(f"/api/projects/{pid}").status_code == 404
