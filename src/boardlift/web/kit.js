@@ -5,3 +5,24 @@ export const app = $('#app');
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const bytes = n => n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1e3)} KB`;
+export function clock(t) {
+  t = Math.floor(t || 0);
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+const svg = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const icon = {
+  left: svg('<path d="m15 5-7 7 7 7"/>', 2.4),
+  right: svg('<path d="m9 5 7 7-7 7"/>', 2.4),
+  again: svg('<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4.500h4.500"/>'),
+  crop: svg('<path d="M6 2v16h16M2 6h16v16"/>'),
+  off: svg('<path d="M3 3l18 18M10 6.200A9 9 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3.300 3.800M6.500 7.500A17 17 0 0 0 2 12s4 6 10 6a10 10 0 0 0 4.300-1"/>'),
+  on: svg('<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  play: svg('<path d="M7 4v16l13-8z"/>'),
+  folder: svg('<path d="M3 6h6l2 3h10v10H3z"/>'),
+  pdf: svg('<path d="M6 2h9l5 5v15H6zM15 2v5h5M9.500 13h7M9.500 17h5"/>', 1.7),
+  trash: svg('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7"/>'),
+  more: svg('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>', 2.6),
+};
+
