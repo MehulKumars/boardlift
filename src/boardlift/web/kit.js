@@ -26,3 +26,14 @@ export const icon = {
   more: svg('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>', 2.6),
 };
 
+export async function api(path, o = {}) {
+  let r;
+  if (o.body !== undefined) o = { ...o, body: JSON.stringify(o.body), headers: { 'Content-Type': 'application/json' } };
+  try { r = await fetch(path, o); } catch { throw new Error('Boardlift isn\'t answering. Is it still open?'); }
+  const d = r.status === 204 ? null : await r.json().catch(() => null);
+  if (!r.ok) throw new Error(d?.error || `Error ${r.status}`);
+  return d;
+}
+export const post = (path, body = {}) => api(path, { method: 'POST', body });
+
+let timer;
