@@ -48,3 +48,20 @@ export function toast(text, label, fn) {
 export const hush = () => $('#toast').classList.remove('on');
 export const fail = e => toast(e.message);
 
+export function dialog(html) {
+  const d = document.createElement('dialog');
+  d.innerHTML = html;
+  document.body.append(d);
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  d.showModal();
+  return d;
+}
+export const ask = (title, text, yes) => new Promise(done => {
+  const d = dialog(`<form method="dialog" class="dlg"><h2>${esc(title)}</h2><p class="soft">${esc(text)}</p><div class="acts"><button class="btn plain" value="">Cancel</button><button class="btn go" value="yes">${esc(yes)}</button></div></form>`);
+  d.addEventListener('close', () => done(d.returnValue === 'yes'));
+});
+
+// settings that survive a restart; storage can be blocked, then defaults are fine
+export const saved = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } };
+export const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
