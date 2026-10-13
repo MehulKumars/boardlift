@@ -37,3 +37,14 @@ export async function api(path, o = {}) {
 export const post = (path, body = {}) => api(path, { method: 'POST', body });
 
 let timer;
+export function toast(text, label, fn) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(text)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
+  if (label) $('button', t).onclick = () => { t.classList.remove('on'); fn(); };
+  t.classList.add('on');
+  clearTimeout(timer);
+  timer = setTimeout(() => t.classList.remove('on'), label ? 7000 : 4500);
+}
+export const hush = () => $('#toast').classList.remove('on');
+export const fail = e => toast(e.message);
+
