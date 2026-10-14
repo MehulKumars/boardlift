@@ -1,0 +1,30 @@
+@font-face{font-family:Schibsted;src:url(fonts/SchibstedGrotesk.woff2) format("woff2");font-weight:400 900;font-display:swap}
+:root{--bg:#202329;--deep:#16181d;--panel:#272a31;--raise:#333741;--line:#3a3e48;--text:#eceef2;--soft:#adb3bf;--faint:#8f96a3;--mark:#ffd84d;--mark-ink:#1a1b1f;--good:#62d394;--warn:#ffb454;--bad:#ff8f87;font:15px/1.5 Schibsted,system-ui,sans-serif;color:var(--text);background:var(--bg)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+#app{height:100%}
+h1,h2,h3,p{margin:0}
+h1{font-size:34px;line-height:1.12;font-weight:800;letter-spacing:-.022em;text-wrap:balance}
+h2{font-size:20px;line-height:1.25;font-weight:750;letter-spacing:-.01em}
+h3{font-size:15px;font-weight:700}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:6px}
+::selection{background:#ffd84d55}
+.soft{color:var(--soft)}
+.faint{color:var(--faint)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:9px;background:var(--raise);font-weight:650;white-space:nowrap;transition:background .12s;text-decoration:none;color:inherit}
+.btn:hover:not(:disabled){background:#3f444f}
+.btn.go{background:var(--mark);color:var(--mark-ink);font-weight:750}
+.btn.go:hover:not(:disabled){background:#ffe27a}
+.btn.plain{background:none}
+.btn.plain:hover:not(:disabled){background:var(--raise)}
+.btn.icon{width:40px;padding:0}
+.btn svg,.tool svg{width:18px;height:18px;flex:none}
+.logo{font-weight:800;font-size:19px;letter-spacing:-.02em;padding:4px 2px}
+.logo em{font-style:normal;background:var(--mark);color:var(--mark-ink);padding:1px 6px 2px;border-radius:4px;margin-left:1px}
+input[type=text],textarea{background:var(--deep);border:1px solid var(--line);border-radius:9px;padding:9px 12px;width:100%}
+input[type=text]:focus,textarea:focus{outline:2px solid var(--mark);outline-offset:-1px;border-color:transparent}
+::placeholder{color:var(--faint);opacity:1}
+
