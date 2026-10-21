@@ -64,3 +64,10 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--mark);outline-offs
 .proj .bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#0006;margin:0;border-radius:0}
 .warn{background:#3a2f16;color:#ffe2a6;border-radius:10px;padding:12px 16px;margin-bottom:24px}
 
+/* frame of the working and review pages */
+.frame{height:100%;display:grid;grid-template-rows:60px minmax(0,1fr) auto}
+.top{display:flex;align-items:center;gap:8px;padding:0 16px 0 18px;background:var(--deep);min-width:0}
+.top .name{font-weight:600;min-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:6px;padding:4px 8px;margin-left:6px}
+.top .name[contenteditable]:hover{background:var(--raise)}
+.push{margin-left:auto}
+
