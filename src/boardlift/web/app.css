@@ -71,3 +71,21 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--mark);outline-offs
 .top .name[contenteditable]:hover{background:var(--raise)}
 .push{margin-left:auto}
 
+/* working */
+.work{display:grid;place-items:center;padding:24px;overflow:auto}
+.work .in{width:min(620px,100%)}
+.work h1{font-size:30px;margin-bottom:6px}
+.bar{height:8px;border-radius:99px;background:var(--deep);overflow:hidden;margin:24px 0 10px}
+.bar i{display:block;height:100%;width:100%;background:var(--mark);transform-origin:left;transition:transform .25s}
+.line{display:flex;justify-content:space-between;color:var(--soft);gap:16px;min-height:23px}
+.steps{list-style:none;padding:0;margin:28px 0 26px;display:grid;grid-template-columns:1fr 1fr;gap:7px 28px;color:var(--faint)}
+.steps li{display:flex;gap:10px;align-items:center}
+.steps li:before{content:"";width:9px;height:9px;border-radius:50%;background:#4d525f;flex:none}
+.steps .ok{color:var(--soft)}
+.steps .ok:before{background:var(--good)}
+.steps .on{color:#fff;font-weight:650}
+.steps .on:before{background:var(--mark)}
+.acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.acts .check{padding:0;margin-left:auto;align-items:center}
+.acts .check input{margin:0}
+
