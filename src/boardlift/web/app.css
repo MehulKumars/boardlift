@@ -132,3 +132,29 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--mark);outline-offs
 .keys{margin-top:auto;color:var(--faint);font-size:13px}
 kbd{font:inherit;font-weight:650;background:var(--raise);color:var(--soft);border-radius:5px;padding:0 6px}
 
+/* filmstrip */
+.film{background:var(--deep);padding:10px 0 12px;min-width:0}
+.fbar{display:flex;align-items:center;gap:6px;padding:0 18px 9px}
+.chip{height:30px;padding:0 12px;border-radius:99px;color:var(--soft);font-weight:600;font-size:14px}
+.chip:hover{color:#fff}
+.chip[aria-pressed=true]{background:var(--raise);color:#fff}
+.chip span{color:var(--faint);font-weight:500;margin-left:5px}
+.range{margin-left:auto;color:var(--faint);font-size:13px}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:3px 18px 10px;min-height:144px;scrollbar-width:thin;scrollbar-color:#4d525f transparent}
+.cell{flex:none;width:172px;border-radius:7px;background:var(--panel);text-align:left;padding:0;position:relative;outline:2px solid transparent;outline-offset:1px;content-visibility:auto;contain-intrinsic-size:172px 129px}
+.cell:focus-visible{outline-color:#fff}
+.cell[aria-selected=true]{outline-color:var(--mark)}
+.cell .pic{height:97px;border-radius:7px 7px 0 0;overflow:hidden;background:#fff;display:block}
+.cell img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.cap{display:flex;gap:8px;justify-content:space-between;padding:6px 9px 7px;font-size:13px;font-weight:600}
+.cap span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap .num{color:var(--faint);font-weight:500}
+.cell.off .pic{opacity:.32}
+.dot{position:absolute;right:7px;top:7px;width:13px;height:13px;border-radius:50%;border:2px solid #16181d;background:var(--warn)}
+.era{position:absolute;left:7px;top:7px;background:#b3261e;color:#fff;border-radius:5px;font-size:12px;font-weight:650;padding:0 7px}
+.cell.drag{opacity:.4}
+.cell.before{box-shadow:-5px 0 0 -1px var(--mark)}
+.cell.new{animation:pop .25s ease-out}
+@keyframes pop{from{transform:translateY(10px);opacity:0}}
+.empty{color:var(--faint);padding:34px 4px}
+
