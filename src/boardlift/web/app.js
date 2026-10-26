@@ -16,3 +16,16 @@ const es = new EventSource('/api/events');
 es.onmessage = e => view?.event?.(JSON.parse(e.data));
 es.onopen = () => { if (!first) view?.reload?.(); first = false; };
 
+async function route() {
+  const id = decodeURIComponent(location.hash.slice(2));
+  view?.leave?.();
+  view = null;
+  $$('dialog').forEach(d => d.remove());
+  if (!id) { view = home(); return; }
+  hush();
+  try {
+    const p = await api('/api/projects/' + id);
+    const draw = BUSY.includes(p.status) ? working : p.list.length ? review : stopped;
+    view = draw(p, { LOGO, go, route, remove, opts });
+  } catch (e) { fail(e); location.hash = ''; }
+}
