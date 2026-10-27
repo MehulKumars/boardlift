@@ -29,3 +29,10 @@ async function route() {
     view = draw(p, { LOGO, go, route, remove, opts });
   } catch (e) { fail(e); location.hash = ''; }
 }
+function go(id) {
+  const h = id ? '#/' + encodeURIComponent(id) : '#/';
+  if (location.hash === h) route(); else location.hash = h;
+}
+addEventListener('hashchange', route);
+document.addEventListener('click', e => { if (e.target.closest('[data-home]')) go(''); });
+
