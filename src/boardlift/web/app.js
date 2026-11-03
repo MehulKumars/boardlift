@@ -36,3 +36,8 @@ function go(id) {
 addEventListener('hashchange', route);
 document.addEventListener('click', e => { if (e.target.closest('[data-home]')) go(''); });
 
+async function remove(p) {
+  const ok = await ask('Delete this lecture?', `"${p.title}" with its pages, PDF and downloaded video will be deleted. A video file you chose yourself stays where it is.`, 'Delete');
+  if (ok) api('/api/projects/' + p.id, { method: 'DELETE' }).then(() => go('')).catch(fail);
+}
+
