@@ -41,3 +41,75 @@ async function remove(p) {
   if (ok) api('/api/projects/' + p.id, { method: 'DELETE' }).then(() => go('')).catch(fail);
 }
 
+// ================================================================ start page
+function home() {
+  const checks = [['presenter', 'Remove the presenter', 'Fills the area behind them from other moments'], ['erased', 'Keep erased notes', 'Adds examples that were wiped off again'], ['gentle', 'Go easy on this PC', 'Slower, but video calls stay smooth']];
+  const says = { fast: 'Skips the search for covered text. Good for screen recordings.', balanced: 'Right for most lectures.', thorough: 'Looks for covered text much longer.' };
+  document.title = 'Boardlift';
+  app.innerHTML = `<main class="home"><div><header>${LOGO}</header><div id="warn"></div>
+  <section class="start"><div><h1>Everything the teacher wrote, as a PDF</h1><p class="lead">Paste a lecture link or drop a video. Boardlift finds every slide and board, removes the person in front and puts the pages in order.</p>
+  <form class="ask"><input type="text" name="src" aria-label="Link to a video" placeholder="Paste a YouTube link" autocomplete="off" spellcheck="false" autofocus><button class="btn go">Make pages</button></form>
+  <button class="drop" type="button"><span><b>Choose a video</b> or drop it anywhere here<br><span class="faint">MP4, MKV, WebM, MOV and more</span></span></button><input type="file" accept="video/*,.mkv,.flv,.ts" hidden></div>
+  <aside class="opts"><h3>Settings</h3><div class="seg" role="group" aria-label="Detail">${['fast', 'balanced', 'thorough'].map(k => `<button type="button" data-detail="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
+  <p class="faint" id="says" style="font-size:13px;margin:8px 0 6px"></p>${checks.map(([k, t, s]) => `<label class="check"><input type="checkbox" data-opt="${k}" ${opts[k] ? 'checked' : ''}><span>${t}<small>${s}</small></span></label>`).join('')}</aside></section>
+  <section class="recent" hidden><h2>Your lectures</h2><div class="shelf"></div></section></div></main>`;
+  const root = $('.home'), file = $('input[type=file]'), src = $('[name=src]'), drop = $('.drop'), dropHtml = drop.innerHTML;
+
+  const detail = () => { $('#says').textContent = says[opts.detail]; $$('[data-detail]').forEach(b => b.setAttribute('aria-pressed', b.dataset.detail === opts.detail)); };
+  detail();
+  $('.opts').onclick = e => { const b = e.target.closest('[data-detail]'); if (b) { opts.detail = b.dataset.detail; keep('options', opts); detail(); } };
+  $('.opts').onchange = e => { const k = e.target.dataset.opt; if (k) { opts[k] = e.target.checked; keep('options', opts); } };
+
+  const start = async source => { try { go((await post('/api/projects', { source, options: opts })).id); } catch (e) { fail(e); } };
+  $('.ask').onsubmit = e => { e.preventDefault(); if (src.value.trim()) start(src.value); else src.focus(); };
+  drop.onclick = async () => {
+    const pick = window.pywebview?.api?.pick;  // the desktop window can hand over a path, no copy needed
+    if (!pick) return file.click();
+    const p = await pick();
+    if (p) start(p);
+  };
+  file.onchange = () => file.files[0] && send(file.files[0]);
+  root.ondragover = e => { e.preventDefault(); root.classList.add('over'); };
+  root.ondragleave = e => { if (!root.contains(e.relatedTarget)) root.classList.remove('over'); };
+  root.ondrop = e => {
+    e.preventDefault();
+    root.classList.remove('over');
+    const f = e.dataTransfer.files[0], t = e.dataTransfer.getData('text');
+    if (f) send(f); else if (t) start(t);
+  };
+  function send(f) {
+    const x = new XMLHttpRequest();
+    x.upload.onprogress = e => { drop.innerHTML = `<span><b>Copying ${esc(f.name)}</b><br>${Math.round(e.loaded / e.total * 100)} %</span>`; };
+    x.onloadend = () => {
+      let d = null;
+      try { d = JSON.parse(x.responseText); } catch { /* the connection broke */ }
+      if (x.status === 201) return go(d.id);
+      drop.disabled = false;
+      drop.innerHTML = dropHtml;
+      toast(d?.error || 'The file couldn\'t be copied.');
+    };
+    x.open('PUT', '/api/upload?' + new URLSearchParams({ name: f.name, options: JSON.stringify(opts) }));
+    drop.disabled = true;
+    x.send(f);
+  }
+
+  async function shelf() {
+    const L = await api('/api/projects').catch(() => []);
+    if (!root.isConnected) return;
+    $('.recent').hidden = !L.length;
+    $('.shelf').innerHTML = L.map(p => {
+      const run = BUSY.includes(p.status), v = run ? overall(p.progress) : 0;
+      const say = run ? { queued: 'Waiting', paused: 'Paused' }[p.status] || `Working, ${Math.round(v * 100)} %` : p.status === 'done' ? `${plural(p.pages, 'page')} from ${clock(p.duration)}` : p.status === 'failed' ? 'Didn\'t work' : 'Stopped';
+      return `<button class="proj" data-id="${esc(p.id)}"><span class="pic">${p.cover ? `<img src="/files/${esc(p.id)}/${esc(p.cover.replace('.jpg', '.thumb.jpg'))}" alt="" loading="lazy">` : esc(say)}${run ? `<span class="bar"><i style="transform:scaleX(${v})"></i></span>` : ''}</span><b>${esc(p.title)}</b><small>${esc(say)}</small></button>`;
+    }).join('');
+  }
+  $('.shelf').onclick = e => { const b = e.target.closest('[data-id]'); if (b) go(b.dataset.id); };
+  shelf();
+  api('/api/info').then(i => {
+    const w = !i.ffmpeg ? 'ffmpeg is missing, so videos can\'t be read. Install Boardlift again, or install ffmpeg.' : i.freeGb < 6 ? `Only ${i.freeGb} GB are free. A long lecture needs about 6 GB while it is processed.` : '';
+    if (w && $('#warn')) $('#warn').innerHTML = `<p class="warn">${esc(w)}</p>`;
+  }).catch(() => {});
+  let t = 0;
+  return { reload: shelf, event: () => { t ||= setTimeout(() => { t = 0; shelf(); }, 900); } };
+}
+
