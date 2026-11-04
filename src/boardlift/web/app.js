@@ -113,3 +113,15 @@ function home() {
   return { reload: shelf, event: () => { t ||= setTimeout(() => { t = 0; shelf(); }, 900); } };
 }
 
+// ================================================================ progress page
+function overall(s) {
+  if (!s?.stage) return 0;
+  let done = 0, all = 0;
+  for (const [k] of STAGES) {
+    all += WEIGHT[k];
+    if (s.done.includes(k)) done += WEIGHT[k];
+    else if (k === s.stage) done += WEIGHT[k] * (s.value || 0);
+  }
+  return Math.max(0.005, done / all);
+}
+
