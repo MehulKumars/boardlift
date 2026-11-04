@@ -125,3 +125,60 @@ function overall(s) {
   return Math.max(0.005, done / all);
 }
 
+function working(p) {
+  const s = { stage: '', value: 0, detail: '', count: 0, done: [], ...p.progress }, seen = new Set();
+  let paused = p.status === 'paused', queued = p.status === 'queued';
+  document.title = p.title + ' – Boardlift';
+  app.innerHTML = `<main class="frame"><div class="top">${LOGO}<span class="name">${esc(p.title)}</span></div>
+  <div class="work"><div class="in"><h1></h1><p class="soft" id="sub"></p><div class="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="line num"><span id="det"></span><span id="pct"></span></div>
+  <ol class="steps"></ol><div class="acts"><button class="btn" id="pause"></button><button class="btn plain" id="stop">Stop</button><label class="check"><input type="checkbox" id="gentle" ${p.options.gentle ? 'checked' : ''}><span>Go easy on this PC</span></label></div></div></div>
+  <div class="film"><div class="fbar"><h3 id="found">Pages appear here</h3></div><div class="strip"></div></div></main>`;
+  const t0 = performance.now(), v0 = overall(s);
+
+  function draw() {
+    const v = overall(s), gone = (performance.now() - t0) / 1000;
+    const left = v - v0 > 0.04 && !paused ? gone / (v - v0) * (1 - v) : 0;
+    $('.work h1').textContent = queued ? 'Waiting for the lecture before this one' : paused ? 'Paused' : STAGES.find(x => x[0] === s.stage)?.[1] || 'Starting';
+    $('#sub').textContent = paused ? 'Nothing is running, the PC is all yours.' : left > 50 ? `About ${left > 5400 ? (left / 3600).toFixed(1) + ' hours' : Math.max(1, Math.round(left / 60)) + ' min'} left. You can do something else meanwhile.` : 'You can do something else meanwhile.';
+    $('.bar i').style.transform = `scaleX(${v})`;
+    $('.bar').setAttribute('aria-valuenow', Math.round(v * 100));
+    $('#pct').textContent = Math.round(v * 100) + ' %';
+    $('#det').textContent = s.detail || '';
+    $('#pause').textContent = paused ? 'Go on' : 'Pause';
+    $('#pause').disabled = queued;
+    $('.steps').innerHTML = STAGES.filter(([k]) => k !== 'download' || !p.local).map(([k, t]) => `<li class="${s.done.includes(k) ? 'ok' : k === s.stage ? 'on' : ''}">${t}</li>`).join('');
+  }
+  draw();
+  $('#pause').onclick = () => post(`/api/projects/${p.id}/do/${paused ? 'resume' : 'pause'}`).catch(fail);
+  $('#stop').onclick = () => post(`/api/projects/${p.id}/do/cancel`).catch(fail);
+  $('#gentle').onchange = e => post(`/api/projects/${p.id}/do/gentle`, { on: e.target.checked }).catch(fail);
+
+  function arrive(e) {
+    $('#found').textContent = plural(e.count, 'page') + ' so far';
+    if (seen.has(e.page)) return;
+    seen.add(e.page);
+    $('.strip').insertAdjacentHTML('beforeend', `<div class="cell new"><span class="pic"><img src="/files/${esc(p.id)}/${esc(e.page)}.thumb.jpg" alt=""></span><span class="cap"><span>${e.erased ? 'Erased notes' : 'Page'}</span><span class="num">${clock(e.t)}</span></span></div>`);
+    $('.strip').scrollLeft = 1e6;
+  }
+  return {
+    reload: route,
+    event(e) {
+      if (e.project !== p.id) return;
+      if (e.type === 'stage') {
+        queued = false;
+        if (s.stage && s.stage !== e.stage) s.done.push(s.stage);
+        Object.assign(s, { stage: e.stage, value: 0, detail: e.detail || '' });
+      } else if (e.type === 'progress') Object.assign(s, { value: e.value, detail: e.detail || '' });
+      else if (e.type === 'meta' && e.title) { $('.name').textContent = e.title; document.title = e.title + ' – Boardlift'; }
+      else if (e.type === 'warn') toast(e.text);
+      else if (e.type === 'page') arrive(e);
+      else if (e.type === 'status') {
+        if (['done', 'failed', 'cancelled'].includes(e.status)) return route();
+        paused = e.status === 'paused';
+        queued = false;
+      }
+      draw();
+    },
+  };
+}
+
