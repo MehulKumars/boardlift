@@ -182,3 +182,12 @@ function working(p) {
   };
 }
 
+function stopped(p) {
+  document.title = p.title + ' – Boardlift';
+  app.innerHTML = `<main class="frame"><div class="top">${LOGO}<span class="name">${esc(p.title)}</span></div><div class="work"><div class="in"><h1>${p.status === 'failed' ? 'This one didn\'t work' : 'Stopped'}</h1><p class="soft" style="margin:8px 0 24px">${esc(p.error || 'The pages weren\'t finished. A downloaded video is kept, so starting again is quicker.')}</p><div class="acts"><button class="btn go" id="again">Try again</button><button class="btn plain" id="del">Delete</button></div></div></div><div></div></main>`;
+  $('#again').onclick = () => post(`/api/projects/${p.id}/do/retry`, { options: p.options }).then(route).catch(fail);
+  $('#del').onclick = () => remove(p);
+  return {};
+}
+
+route();
