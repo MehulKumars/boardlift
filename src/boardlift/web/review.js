@@ -257,3 +257,39 @@ export function review(p, { LOGO, route, remove, opts }) {
   };
 }
 
+// ================================================================ export
+function exporting(p, ready) {
+  const pdf = saved('pdf', PDF), inc = p.list.filter(x => x.include), left = inc.filter(x => !x.checked && !x.note).length;
+  if (!inc.length) return toast('Every page is left out. Put at least one back first.');
+  const seg = (k, L) => `<div class="seg" role="group">${L.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(pdf[k]) === String(v)}">${t}</button>`).join('')}</div>`;
+  const chk = (k, t) => `<label class="check"><input type="checkbox" data-p="${k}" ${pdf[k] ? 'checked' : ''}><span>${t}</span></label>`;
+  const d = dialog(`<div class="dlg"><div><h2>Export ${plural(inc.length, 'page')}</h2>${left ? `<p class="soft" style="margin-top:4px">${plural(left, 'page')} may have covered text. The PDF says so under ${left === 1 ? 'that page' : 'those pages'}.</p>` : ''}</div>
+  <div class="row"><span class="soft">Paper</span>${seg('paper', [['a4', 'A4'], ['letter', 'Letter'], ['screen', 'Screen 16:9']])}</div>
+  <div class="row"><span class="soft">Pages per sheet</span>${seg('per_page', [[1, '1'], [2, '2'], [4, '4']])}</div>
+  <div class="row"><span class="soft">File size</span>${seg('quality', [['small', 'Small'], ['normal', 'Normal'], ['print', 'Best print']])}</div>
+  <div class="two">${chk('cover', 'Cover')}${chk('contents', 'Contents')}${chk('times', p.url ? 'Times, linked to the video' : 'Times')}${chk('notes', 'Notes under pages')}${p.stats.ocr === 'none' ? '' : chk('search', 'Searchable text')}</div>
+  <div class="acts"><button class="btn plain" data-x>Cancel</button><button class="btn go" id="make">Make PDF</button></div></div>`);
+  d.addEventListener('click', e => {
+    const b = e.target.closest('[data-k]');
+    if (e.target.closest('[data-x]')) return d.close();
+    if (!b) return;
+    const k = b.dataset.k;
+    pdf[k] = k === 'per_page' ? Number(b.dataset.v) : b.dataset.v;
+    keep('pdf', pdf);
+    $$(`[data-k=${k}]`, d).forEach(q => q.setAttribute('aria-pressed', q === b));
+  });
+  d.addEventListener('change', e => { const k = e.target.dataset.p; if (k) { pdf[k] = e.target.checked; keep('pdf', pdf); } });
+  $('#make', d).onclick = async e => {
+    e.target.disabled = true;
+    e.target.textContent = 'Writing';
+    try {
+      await ready();
+      const r = await post(`/api/projects/${p.id}/export`, pdf), copy = window.pywebview?.api?.save;
+      if (!d.open) return toast('Your PDF is ready');
+      $('.dlg', d).innerHTML = `<h2>Your PDF is ready</h2><div class="ready">${icon.pdf}<div><b>${esc(r.name)}</b><span class="soft">${plural(inc.length, 'page')}, ${bytes(r.size)}</span></div></div><div class="acts"><button class="btn plain" id="show">Show in folder</button>${copy ? '<button class="btn go" id="copy">Save a copy</button>' : `<a class="btn go" href="${esc(r.url)}" download>Download</a>`}</div>`;
+      $('#show', d).onclick = () => post(`/api/projects/${p.id}/reveal`, { name: r.name }).catch(fail);
+      if (copy) $('#copy', d).onclick = async () => { if (await copy(r.path, r.name)) toast('Saved'); };
+      $('.go', d).focus();
+    } catch (x) { d.close(); fail(x); }
+  };
+}
