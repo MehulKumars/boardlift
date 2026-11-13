@@ -33,3 +33,49 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", action="version", version=f"Boardlift {__version__}")
     a = ap.parse_args(argv)
     return _convert(a) if a.video else _app(a.port, a.browser)
+
+
+def _convert(a: argparse.Namespace) -> int:
+    from .core import media, pdf, pipeline
+    from .core.job import Cancelled, Job, UserError
+    from .core.model import Options, Store, pretty
+
+    names = dict(pipeline.STAGES)
+    tty = sys.stderr.isatty()
+    shown = [""]
+
+    def report(e: dict) -> None:
+        if e["type"] == "stage":
+            print(("\n" if shown[0] and tty else "") + names[e["stage"]], file=sys.stderr, flush=True)
+            shown[0] = e["stage"]
+        elif e["type"] == "progress" and tty:
+            n = int(e["value"] * 30)
+            print(f"\r  [{'#' * n}{'.' * (30 - n)}] {e['value']:4.0%}  {e.get('detail', '')[:40]:40}", end="", file=sys.stderr, flush=True)
+        elif e["type"] == "warn":
+            print("  " + e["text"], file=sys.stderr)
+
+    st = Store()
+    src = a.video if media.is_url(a.video) else str(Path(a.video).expanduser().resolve())
+    p = st.new(pretty(Path(a.video).stem) if not media.is_url(a.video) else "lecture", src, Options(presenter=not a.keep_presenter, erased=not a.no_erased, detail=a.detail, gentle=a.gentle))
+    job = Job(report, gentle=a.gentle)
+    try:
+        pipeline.run(p, st, job)
+        p.status = "done"
+        st.save(p)
+        out = (a.out or Path(f"{p.title}.pdf".translate({ord(c): " " for c in '<>:"/\\|?*'}))).resolve()
+        pdf.export(p, st.dir(p.id), out, pdf.Layout.of({"paper": a.paper, "per_page": a.per_page}), Job())
+    except (KeyboardInterrupt, Cancelled):
+        pipeline.clean_up(st.dir(p.id))
+        print("\nStopped.", file=sys.stderr)
+        return 130
+    except UserError as e:
+        p.status, p.error = "failed", str(e)
+        st.save(p)
+        pipeline.clean_up(st.dir(p.id))
+        print(f"\n{e}", file=sys.stderr)
+        return 1
+    inc = [x for x in p.pages if x.include]
+    left = sum(not x.checked for x in inc)
+    print(f"\n{len(inc)} pages" + (f", {left} with covered text to check" if left else "") + f" in {p.stats['seconds']:.0f} s", file=sys.stderr)
+    print(out)
+    return 0
