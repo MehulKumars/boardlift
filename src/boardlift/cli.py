@@ -79,3 +79,62 @@ def _convert(a: argparse.Namespace) -> int:
     print(f"\n{len(inc)} pages" + (f", {left} with covered text to check" if left else "") + f" in {p.stats['seconds']:.0f} s", file=sys.stderr)
     print(out)
     return 0
+
+
+def _app(port: int, browser: bool) -> int:
+    import uvicorn
+
+    from .server.app import create_app
+
+    view = None
+    if not browser:
+        with contextlib.suppress(Exception):
+            import webview as view  # type: ignore[no-redef]
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", port))
+        port = s.getsockname()[1]
+    if view:
+        os.environ["BOARDLIFT_WINDOW"] = "1"
+    server = uvicorn.Server(uvicorn.Config(create_app(), host="127.0.0.1", port=port, log_level="error", timeout_graceful_shutdown=2, log_config=None))
+    url = f"http://127.0.0.1:{port}/"
+    if view is None:
+        print(f"Boardlift is running at {url}\nPress Ctrl+C to stop.")
+        threading.Timer(0.8, webbrowser.open, (url,)).start()
+        server.run()
+        return 0
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    while not server.started and t.is_alive():
+        time.sleep(0.02)
+
+    class Bridge:
+        """What a web page can't do by itself: a real file dialog that gives a path instead of a copy."""
+
+        def pick(self) -> str | None:
+            from .core.media import VIDEO_EXT
+
+            r = win.create_file_dialog(view.FileDialog.OPEN, file_types=(f"Videos ({';'.join('*' + x for x in sorted(VIDEO_EXT))})", "All files (*.*)"))
+            return r[0] if r else None
+
+        def save(self, path: str, name: str) -> str | None:
+            import shutil
+
+            r = win.create_file_dialog(view.FileDialog.SAVE, save_filename=name)
+            to = r if isinstance(r, str) else r[0] if r else None
+            if not to:
+                return None
+            shutil.copyfile(path, to)
+            return to
+
+    win = view.create_window("Boardlift", url, js_api=Bridge(), width=1360, height=880, min_size=(880, 600), background_color="#16181d", text_select=True)
+    try:
+        view.start(private_mode=False, storage_path=str(Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "Boardlift" / "window"))
+    except Exception as e:  # no window toolkit, common on Linux; the browser does the same job
+        print(f"No window could be opened ({e}).\nBoardlift is running at {url}\nPress Ctrl+C to stop.")
+        webbrowser.open(url)
+        with contextlib.suppress(KeyboardInterrupt):
+            while t.is_alive():
+                t.join(1)
+    server.should_exit = True
+    t.join(10)
+    return 0
