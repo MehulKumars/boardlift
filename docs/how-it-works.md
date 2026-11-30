@@ -6,3 +6,9 @@ A lecture video shows the same board thousands of times: half written, zoomed in
 
 Only keyframes are decoded, one every few seconds, which is about 50 times faster than decoding every frame. Videos with rare keyframes fall back to a full decode. A small grey copy of each sample stays in memory. The full frame goes to disk only if something changed. Black bars around the picture are cut off while decoding, so no later stage sees them.
 
+## 2. Find the presenter's place, then the slides
+
+Writing touches a spot once or twice. A person moves all the time. Counting how often each area changes shows where the presenter sits. A webcam picture whose owner hardly moves is found the other way round: it is a small rectangle in a corner that stays the same on every slide, with a person in it.
+
+The video is then cut wherever the board itself jumps: next slide, scroll, zoom. Each cut gets a second, closer look at four frames a second, so writing added right before a slide change isn't lost and a slide shown for two seconds is still seen.
+
