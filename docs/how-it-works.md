@@ -12,3 +12,7 @@ Writing touches a spot once or twice. A person moves all the time. Counting how 
 
 The video is then cut wherever the board itself jumps: next slide, scroll, zoom. Each cut gets a second, closer look at four frames a second, so writing added right before a slide change isn't lost and a slide shown for two seconds is still seen.
 
+## 3. Remove the presenter
+
+A segmentation network ([U²-Net](https://github.com/xuebinqin/U-2-Net)) outlines the person in up to ten frames of every view. A second check catches dark chairs, which the network tends to miss. Each pixel is then filled from the newest frame in which it was visible. Close to the person, frames vote, so a hand the network missed in one frame doesn't end up on the page.
+
