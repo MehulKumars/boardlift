@@ -24,3 +24,7 @@ Matching pairs are joined into boards. When two groups meet, all matches between
 
 The same data reveals things that are fixed to the screen. If text that is visible in one view goes missing at the same screen position in most others, something opaque sits there, like the white card behind a webcam picture. Toolbars show up as pixels that stay put while the board moves.
 
+## 5. Put the boards together
+
+Views are painted in the order they were shown, so the final state of the writing wins. Then closer zooms replace coarser ones wherever both show the same thing. Grey viewer margins and page gaps are cut away. A margin reaches the outer edge and has no writing on it, which is how it differs from a panel on a slide. Boards too large for one sheet are split along an empty gutter.
+
