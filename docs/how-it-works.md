@@ -16,3 +16,11 @@ The video is then cut wherever the board itself jumps: next slide, scroll, zoom.
 
 A segmentation network ([U²-Net](https://github.com/xuebinqin/U-2-Net)) outlines the person in up to ten frames of every view. A second check catches dark chairs, which the network tends to miss. Each pixel is then filled from the newest frame in which it was visible. Close to the person, frames vote, so a hand the network missed in one frame doesn't end up on the page.
 
+## 4. Match views of the same board
+
+Every view is described by local features (SIFT). A shared index suggests pairs that look alike, and each pair is checked properly: the two views are laid over each other, and the ink has to agree in the whole overlap, not just in a logo or a header. This is how two slides from one template stay apart.
+
+Matching pairs are joined into boards. When two groups meet, all matches between them vote on the fit, so one wrong match can't bend a board. A least-squares fit then gives every view an exact scale and position.
+
+The same data reveals things that are fixed to the screen. If text that is visible in one view goes missing at the same screen position in most others, something opaque sits there, like the white card behind a webcam picture. Toolbars show up as pixels that stay put while the board moves.
+
