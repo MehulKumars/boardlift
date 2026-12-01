@@ -28,3 +28,7 @@ The same data reveals things that are fixed to the screen. If text that is visib
 
 Views are painted in the order they were shown, so the final state of the writing wins. Then closer zooms replace coarser ones wherever both show the same thing. Grey viewer margins and page gaps are cut away. A margin reaches the outer edge and has no writing on it, which is how it differs from a panel on a slide. Boards too large for one sheet are split along an empty gutter.
 
+## 6. Recover hidden text
+
+If lines of text run into a covered area, the app goes back to the video and watches that spot in short stretches spread over the time the board was on screen. People lean away now and then. Whatever never becomes visible is filled with the slide's background and marked **To check**. Boardlift never invents text.
+
