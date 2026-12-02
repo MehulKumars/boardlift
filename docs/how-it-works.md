@@ -32,3 +32,7 @@ Views are painted in the order they were shown, so the final state of the writin
 
 If lines of text run into a covered area, the app goes back to the video and watches that spot in short stretches spread over the time the board was on screen. People lean away now and then. Whatever never becomes visible is filled with the slide's background and marked **To check**. Boardlift never invents text.
 
+## 7. Find erased notes
+
+Teachers work through an example, wipe it and go on. The finished board doesn't have it any more. Boardlift looks for writing that is on no finished board and on no other erased-notes page, ignores menus, selections and highlighter, and adds that moment as an extra page behind its board.
+
