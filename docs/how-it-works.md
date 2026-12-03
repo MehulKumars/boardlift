@@ -36,3 +36,7 @@ If lines of text run into a covered area, the app goes back to the video and wat
 
 Teachers work through an example, wipe it and go on. The finished board doesn't have it any more. Boardlift looks for writing that is on no finished board and on no other erased-notes page, ignores menus, selections and highlighter, and adds that moment as an extra page behind its board.
 
+## 8. Finish
+
+Pages that are completely contained in another page are set aside, and so are title cards and slides shown for less than six seconds. All of them stay under **Left out**. Titles come from text recognition: Windows' own, or Tesseract elsewhere. If the heading can't be read reliably, as with handwriting, the video's chapter name is used.
+
