@@ -40,3 +40,20 @@ Teachers work through an example, wipe it and go on. The finished board doesn't 
 
 Pages that are completely contained in another page are set aside, and so are title cards and slides shown for less than six seconds. All of them stay under **Left out**. Titles come from text recognition: Windows' own, or Tesseract elsewhere. If the heading can't be read reliably, as with handwriting, the video's chapter name is used.
 
+## Code map
+
+| File | Job |
+|---|---|
+| `core/media.py` | ffmpeg and yt-dlp |
+| `core/segment.py` | samples, presenter zones, cutting into views |
+| `core/presenter.py` | segmentation network, fixed overlays |
+| `core/views.py` | one clean picture per view, recovery of hidden text |
+| `core/register.py` | matching, placing, hidden boxes |
+| `core/compose.py` | painting a board from its views |
+| `core/paper.py` | margins, pages, filling, trimming, "is text cut off?" |
+| `core/erased.py` | erased notes |
+| `core/ocr.py`, `core/pdf.py` | text recognition, PDF |
+| `core/pipeline.py` | the order of all of this |
+| `server/`, `web/` | local app: Starlette, plain JavaScript, no build step |
+
+To work on the later stages without repeating the early ones, set `BOARDLIFT_KEEP=1`. The working files then stay in the project's `work` folder.
