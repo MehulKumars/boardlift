@@ -11,3 +11,13 @@
 
 Paste a YouTube link or drop a video file. Boardlift watches the whole lecture and gives you pages you can check, fix and export. It runs on your own PC. There is no account and no upload.
 
+## What it does
+
+- **Removes the teacher.** Text behind them is filled in from moments when they moved aside.
+- **One page per board.** Zooming, scrolling and going back to an old slide all end up on the same page, in its final and sharpest state.
+- **Keeps erased notes.** Worked examples that were wiped off become extra pages.
+- **Says what it couldn't see.** Text that stays covered for the whole video is marked. Nothing is made up.
+- **Makes a usable PDF.** Contents, bookmarks, searchable text, and a time on every page that opens that moment on YouTube.
+
+![Left: the page Boardlift made. Right: the same moment in the video, with the teacher in front](docs/media/compare.png)
+
