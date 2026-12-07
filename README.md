@@ -21,3 +21,18 @@ Paste a YouTube link or drop a video file. Boardlift watches the whole lecture a
 
 ![Left: the page Boardlift made. Right: the same moment in the video, with the teacher in front](docs/media/compare.png)
 
+## Get it
+
+**Windows 10 and 11:** download `Boardlift-windows.zip` from the [latest release](https://github.com/MehulKumars/boardlift/releases/latest), unpack it and start `Boardlift.exe`. Windows may warn about an unknown publisher, because the program isn't signed: choose *More info*, then *Run anyway*.
+
+**macOS, Linux, or with Python 3.11+:**
+
+```
+pip install git+https://github.com/MehulKumars/boardlift
+boardlift
+```
+
+On macOS and Linux, install [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) if you want searchable PDFs. The code is tested there automatically, but the app has mostly been used on Windows.
+
+The first lecture with a presenter downloads a 176 MB model once.
+
