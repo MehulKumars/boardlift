@@ -36,3 +36,18 @@ On macOS and Linux, install [Tesseract](https://tesseract-ocr.github.io/tessdoc/
 
 The first lecture with a presenter downloads a 176 MB model once.
 
+## Which videos work
+
+| Video | Result |
+|---|---|
+| Slides or PDF on screen, teacher in front or in a webcam box | Very good. This is what it was made for |
+| Digital whiteboard (OneNote, PDF apps, pen tablets) | Very good, zooming and scrolling included |
+| Screen recording without a person | Very good, and faster: switch off *Remove the presenter* |
+| Light writing on a dark digital board | Good. Dark pages use a lot of ink when printed |
+| Low resolution (360p) | Works, but small text stays as blurred as in the video |
+| Camera filming a real blackboard or a room | Not supported. The board has to fill the picture and stand still |
+| Talking head, film, animation | Not useful, there is no board to find |
+| Live streams | After they have ended |
+
+Any site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) can be used as a link. Private, members-only and copy-protected videos can't.
+
