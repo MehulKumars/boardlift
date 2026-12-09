@@ -61,3 +61,15 @@ Any site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supporte
 
 Please look through the pages marked *To check* before you rely on a PDF.
 
+## How long it takes
+
+Measured on a laptop (Ryzen 7 250, RTX 5050, SSD), *Balanced* setting:
+
+| Lecture | Download | Processing | Pages |
+|---|---|---|---|
+| 7 h 46 min, 1080p, teacher in front | 4 min | 16 min | 100 boards and 64 erased notes |
+| 6 h 20 min, 1080p, teacher in front, then in a webcam box | 4 min | 10 min | 83 boards and 20 erased notes |
+| 2 min 20 s demo | – | 26 s | 4 boards and 1 erased note |
+
+It also works without a graphics card, but then videos with a presenter take much longer: the demo needed 1 min 48 s on the processor alone. A long lecture needs about 4 GB of memory and 6 GB of free disk space while it is processed. *Go easy on this PC* runs everything at low priority, so a video call stays smooth, and *Pause* stops all work at once.
+
