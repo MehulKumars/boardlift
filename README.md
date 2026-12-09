@@ -51,3 +51,13 @@ The first lecture with a presenter downloads a 176 MB model once.
 
 Any site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) can be used as a link. Private, members-only and copy-protected videos can't.
 
+## Limits you should know
+
+- **What is never visible can't be recovered.** If the teacher sits in front of a word for the whole video, the page shows a gap and a note. You can type the missing words into the note.
+- **Two slides that differ by only a few words** may be taken for one board. The later version wins, and the earlier one often shows up as an erased-notes page.
+- **Handwriting is kept as a picture.** It isn't turned into text, so search finds printed words only, and handwritten pages are named after the video's chapter.
+- **Slides shown for less than six seconds** are left out. You can put them back with one click.
+- **Boardlift copies the board, mistakes included.** It doesn't check facts.
+
+Please look through the pages marked *To check* before you rely on a PDF.
+
