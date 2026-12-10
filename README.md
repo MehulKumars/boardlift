@@ -73,3 +73,29 @@ Measured on a laptop (Ryzen 7 250, RTX 5050, SSD), *Balanced* setting:
 
 It also works without a graphics card, but then videos with a presenter take much longer: the demo needed 1 min 48 s on the processor alone. A long lecture needs about 4 GB of memory and 6 GB of free disk space while it is processed. *Go easy on this PC* runs everything at low priority, so a video call stays smooth, and *Pause* stops all work at once.
 
+## Using it
+
+1. Paste a link or choose a file. Pages appear in the filmstrip while it works.
+2. Look through them. **Compare** slides between the page and the video. Rename, crop, reorder by dragging, or leave pages out.
+3. **Export PDF**: paper size, one to four pages per sheet, file size, what to include.
+
+| Start | Progress |
+|---|---|
+| ![Start page with a field for the link and the settings](docs/media/home.png) | ![Progress page with the steps and the first pages](docs/media/working.png) |
+| **An erased note** | **Export** |
+| ![A worked example that was wiped off later](docs/media/erased.png) | ![Export settings](docs/media/export.png) |
+
+Keys: <kbd>←</kbd> <kbd>→</kbd> pages, <kbd>C</kbd> compare, <kbd>V</kbd> video, <kbd>Del</kbd> leave out, <kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd> move a page.
+
+There is a command line too:
+
+```
+boardlift lecture.mp4 -o notes.pdf
+boardlift "https://youtu.be/..." --detail thorough --per-page 2
+boardlift --help
+```
+
+In the Windows download, the command is `boardlift-cli.exe`. Lectures are stored in the `Boardlift` folder of your user account; set `BOARDLIFT_HOME` to use another place.
+
+![The finished PDF](docs/media/pdf.png)
+
