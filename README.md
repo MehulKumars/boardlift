@@ -99,3 +99,9 @@ In the Windows download, the command is `boardlift-cli.exe`. Lectures are stored
 
 ![The finished PDF](docs/media/pdf.png)
 
+## Privacy and copyright
+
+Videos are processed on your PC. Boardlift goes online only to fetch the video you asked for and the presenter model. The local server answers to this PC alone.
+
+Lectures belong to the people who made them. Use the PDFs for your own study, don't share or sell them without permission, and follow the terms of the site you download from. Many teachers offer their slides themselves: ask first.
+
