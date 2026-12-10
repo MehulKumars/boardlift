@@ -105,3 +105,16 @@ Videos are processed on your PC. Boardlift goes online only to fetch the video y
 
 Lectures belong to the people who made them. Use the PDFs for your own study, don't share or sell them without permission, and follow the terms of the site you download from. Many teachers offer their slides themselves: ask first.
 
+## For developers
+
+```
+git clone https://github.com/MehulKumars/boardlift && cd boardlift
+python -m venv .venv && .venv/Scripts/activate      # source .venv/bin/activate on macOS and Linux
+pip install -e .[dev]
+pytest -m "not slow"                                # seconds
+pytest                                              # draws a lecture and converts it, a few minutes
+```
+
+[How it works](docs/how-it-works.md) explains every stage and where its code lives. The lecture in the pictures is drawn by [`demo/make_demo.py`](demo/make_demo.py), so nobody's real lecture is in this repo. `tools/screenshots.py` takes the pictures above from the real app.
+
+MIT licence. Parts by others are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
