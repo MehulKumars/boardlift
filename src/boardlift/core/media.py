@@ -121,6 +121,8 @@ def download(url: str, dest: Path, job: Job) -> Video:
     fmt = "/".join(["bv*[height<=1080][vcodec^=avc1][protocol^=m3u8]", "bv*[height<=1080][vcodec^=avc1]", "bv*[height<=1080]", "b[height<=1080]", "bv*", "b"])
     opts = {"format": fmt, "outtmpl": str(dest / "video.%(ext)s"), "concurrent_fragment_downloads": 4 if job.gentle else 12, "progress_hooks": [hook], "logger": Quiet(),
             "noplaylist": True, "quiet": True, "no_warnings": True, "noprogress": True, "retries": 10, "fragment_retries": 10, "ffmpeg_location": ffmpeg(), "overwrites": True}
+    if getattr(sys, "frozen", False):  # the packaged app carries its own JavaScript runtime
+        opts["js_runtimes"] = {"deno": {"path": str(Path(sys._MEIPASS) / ("deno.exe" if sys.platform == "win32" else "deno"))}}
     try:
         with yt_dlp.YoutubeDL(opts) as y:
             info = y.extract_info(url, download=False)

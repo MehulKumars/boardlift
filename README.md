@@ -7,7 +7,9 @@
 <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-5b6475"></a>
 </p>
 
-![A finished board in Boardlift, with the filmstrip of all pages below](docs/media/review.png)
+[![Watch the 30-second film](docs/media/film.png)](docs/media/boardlift.mp4)
+
+<p align="center"><a href="docs/media/boardlift.mp4">Watch the 30-second film</a></p>
 
 Paste a YouTube link or drop a video file. Boardlift watches the whole lecture and gives you pages you can check, fix and export. It runs on your own PC. There is no account and no upload.
 
@@ -75,15 +77,21 @@ It also works without a graphics card, but then videos with a presenter take muc
 
 ## Using it
 
-1. Paste a link or choose a file. Pages appear in the filmstrip while it works.
+1. Paste a link or choose a file. Pages land on the table while it works.
 2. Look through them. **Compare** slides between the page and the video. Rename, crop, reorder by dragging, or leave pages out.
-3. **Export PDF**: paper size, one to four pages per sheet, file size, what to include.
+3. **Export PDF**: paper size, one to four pages per sheet, file size, what to include. The preview shows a sheet as it will be printed.
+
+![A finished board in Boardlift, with the filmstrip of all pages below](docs/media/review.png)
 
 | Start | Progress |
 |---|---|
 | ![Start page with a field for the link and the settings](docs/media/home.png) | ![Progress page with the steps and the first pages](docs/media/working.png) |
 | **An erased note** | **Export** |
 | ![A worked example that was wiped off later](docs/media/erased.png) | ![Export settings](docs/media/export.png) |
+
+The app follows the light or dark setting of your system. The button at the top right switches it.
+
+![The same page in the dark theme](docs/media/dark.png)
 
 Keys: <kbd>←</kbd> <kbd>→</kbd> pages, <kbd>C</kbd> compare, <kbd>V</kbd> video, <kbd>Del</kbd> leave out, <kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd> move a page.
 
@@ -115,6 +123,6 @@ pytest -m "not slow"                                # seconds
 pytest                                              # draws a lecture and converts it, a few minutes
 ```
 
-[How it works](docs/how-it-works.md) explains every stage and where its code lives. The lecture in the pictures is drawn by [`demo/make_demo.py`](demo/make_demo.py), so nobody's real lecture is in this repo. `tools/screenshots.py` takes the pictures above from the real app.
+[How it works](docs/how-it-works.md) explains every stage and where its code lives. The lecture in the pictures is drawn by [`demo/make_demo.py`](demo/make_demo.py), so nobody's real lecture is in this repo. `tools/screenshots.py` takes the pictures above from the real app, and `tools/film` draws the film from it, music included.
 
 MIT licence. Parts by others are listed in [THIRD_PARTY.md](THIRD_PARTY.md).

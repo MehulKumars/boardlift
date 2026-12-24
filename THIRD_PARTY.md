@@ -6,6 +6,7 @@ Boardlift's own code is MIT licensed. It uses these parts, which keep their own 
 |---|---|---|
 | [FFmpeg](https://ffmpeg.org), through [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) | Reading video | GPL v3 for the bundled program, BSD-2 for the wrapper |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Downloading from a link | Unlicense |
+| [Deno](https://deno.com), [yt-dlp-ejs](https://github.com/yt-dlp/ejs) | Run by yt-dlp for YouTube links | MIT; Unlicense, with MIT and ISC parts |
 | [U²-Net human segmentation](https://github.com/xuebinqin/U-2-Net), ONNX file from [rembg](https://github.com/danielgatis/rembg) | Finding the presenter. Downloaded on first use, checked by SHA-256 | Apache-2.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Running that model on GPU or CPU | MIT |
 | [OpenCV](https://opencv.org) | Image processing | Apache-2.0 |
@@ -15,5 +16,6 @@ Boardlift's own code is MIT licensed. It uses these parts, which keep their own 
 | [pywebview](https://pywebview.flowrl.com) | The app window | BSD-3 |
 | Windows.Media.Ocr through [PyWinRT](https://github.com/pywinrt/pywinrt) | Reading text | Part of Windows; MIT for the bindings |
 | Schibsted Grotesk, Figtree, Noto Sans Devanagari, Kalam | Interface, PDF and demo lettering | SIL Open Font License 1.1 |
+| [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm | The piano in the film's music. Not part of the app | CC BY 3.0 |
 
 FFmpeg runs as a separate program. Its source code is at https://ffmpeg.org/download.html.

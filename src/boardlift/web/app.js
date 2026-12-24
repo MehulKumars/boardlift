@@ -33,9 +33,12 @@ async function draw() {
   } catch (e) { fail(e); location.hash = ''; }
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let turning = Promise.resolve();
+let turning = Promise.resolve(), drawn = false;
 function route() {
-  if (!document.startViewTransition || calm.matches || document.hidden) return (turning = turning.then(draw));
+  if (!drawn || !document.startViewTransition || calm.matches || document.hidden) {  // nothing to turn from on the first page
+    drawn = true;
+    return (turning = turning.then(draw));
+  }
   const t = document.startViewTransition(draw);
   t.ready.catch(() => {});  // skipped, because the next one has started
   t.finished.catch(() => {}).then(() => $$('[style*=view-transition-name]').forEach(x => { x.style.viewTransitionName = ''; }));
@@ -55,7 +58,7 @@ async function remove(p) {
 
 // ================================================================ start page
 function home() {
-  const checks = [['presenter', 'Remove the presenter', 'Fills the area behind them from other moments'], ['erased', 'Keep erased notes', 'Adds examples that were wiped off again'], ['gentle', 'Go easy on this PC', 'Slower, but video calls stay smooth']];
+  const checks = [['presenter', 'Remove presenter', 'Fills in behind them'], ['erased', 'Keep erased notes', 'Adds wiped-off work'], ['gentle', 'Go easy on this PC', 'Slower, frees the PC']];
   const says = { fast: 'Skips the search for covered text. Good for screen recordings.', balanced: 'Right for most lectures.', thorough: 'Looks for covered text much longer.' };
   document.title = 'Boardlift';
   app.innerHTML = `<main class="home"><div><header>${LOGO}${themeButton()}</header><div id="warn"></div>

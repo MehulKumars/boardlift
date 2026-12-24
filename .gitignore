@@ -9,3 +9,4 @@ dist/
 *.mp4
 *.onnx
 .DS_Store
+!docs/media/*.mp4
