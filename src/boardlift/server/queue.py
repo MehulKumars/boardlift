@@ -42,7 +42,7 @@ class Runner:
 
     # ---- events
     def send(self, pid: str, e: dict[str, Any]) -> None:
-        st = self.state.setdefault(pid, {"stage": "", "value": 0.0, "detail": "", "count": 0, "done": []})
+        st = self.state.setdefault(pid, {"stage": "", "value": 0.0, "detail": "", "count": 0, "done": [], "pages": []})
         if e["type"] == "stage":
             if st["stage"] and st["stage"] != e["stage"]:
                 st["done"].append(st["stage"])
@@ -51,6 +51,7 @@ class Runner:
             st.update(value=e["value"], detail=e.get("detail", ""))
         elif e["type"] == "page":
             st["count"] = e["count"]
+            st["pages"].append(e)
         msg = {"project": pid, **e}
         if self.loop and not self.loop.is_closed():
             with contextlib.suppress(RuntimeError):

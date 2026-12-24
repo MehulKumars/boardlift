@@ -23,6 +23,15 @@ export const icon = {
   folder: svg('<path d="M3 6h6l2 3h10v10H3z"/>'),
   pdf: svg('<path d="M6 2h9l5 5v15H6zM15 2v5h5M9.500 13h7M9.500 17h5"/>', 1.7),
   trash: svg('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7"/>'),
+  link: svg('<path d="M10 14a4.500 4.500 0 0 0 6.400 0l3.200-3.200a4.500 4.500 0 0 0-6.400-6.400L12 5.600M14 10a4.500 4.500 0 0 0-6.400 0l-3.200 3.200a4.500 4.500 0 0 0 6.400 6.400L12 18.400"/>'),
+  film: svg('<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="m10 9.200 5 2.800-5 2.800z"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M5.600 18.400l1.100-1.100M17.300 6.700l1.100-1.100"/>'),
+  moon: svg('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/>'),
+  check: svg('<path d="m5 12.500 4.500 4.500L19 7.500"/>', 2.6),
+  eraser: svg('<path d="m4 15 9.500-9.500a2 2 0 0 1 2.800 0l3.200 3.200a2 2 0 0 1 0 2.800L12 19H8zM9 10l6 6M12 19h8"/>'),
+  alert: svg('<path d="M12 8.500v4.500M12 16.500v.01M10.300 4.200 2.800 17.500A2 2 0 0 0 4.500 20.500h15a2 2 0 0 0 1.700-3L13.700 4.200a2 2 0 0 0-3.400 0z"/>'),
+  time: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>'),
+  pause: svg('<path d="M8.500 5v14M15.500 5v14"/>', 2.6),
   more: svg('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>', 2.6),
 };
 
@@ -35,6 +44,18 @@ export async function api(path, o = {}) {
   return d;
 }
 export const post = (path, body = {}) => api(path, { method: 'POST', body });
+
+// The lecture's title doubles as its progress bar: a highlighter runs over it, line by line
+export const marked = (text, v = 0) => `<span class="hl" style="--v:${v}"><span>${esc(text)}</span></span>`;
+
+const theme = () => document.documentElement.dataset.theme;
+export const themeButton = () => `<button class="btn icon plain" data-theme-switch aria-label="Switch between light and dark" title="Light or dark">${icon.sun}${icon.moon}</button>`;
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-theme-switch]')) return;
+  const t = theme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('theme', t); } catch { /* ignore */ }
+});
 
 let timer;
 export function toast(text, label, fn) {

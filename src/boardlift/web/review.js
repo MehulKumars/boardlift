@@ -1,5 +1,5 @@
 // The light table: one big page, details on the right, filmstrip below.
-import { $, $$, app, api, post, esc, clock, plural, bytes, icon, toast, fail, ask, dialog, saved, keep } from './kit.js';
+import { $, $$, app, api, post, esc, clock, plural, bytes, icon, themeButton, toast, fail, ask, dialog, saved, keep } from './kit.js';
 
 const PDF = { paper: 'a4', per_page: 1, cover: true, contents: true, times: true, notes: true, search: true, quality: 'normal' };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -12,8 +12,8 @@ export function review(p, { LOGO, route, remove, opts }) {
   const url = (x, k = '') => `/files/${encodeURIComponent(p.id)}/${x.file.replace('.jpg', k + '.jpg')}`;
   document.title = p.title + ' – Boardlift';
   app.innerHTML = `<main class="frame"><div class="top">${LOGO}<span class="name" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="Title of the lecture">${esc(p.title)}</span>
-  <button class="btn icon plain push" id="more" aria-label="More">${icon.more}</button><button class="btn go" id="export">Export PDF</button></div>
-  <div class="rev"><section class="stage" aria-label="Page"></section><aside class="side"></aside></div>
+  <span class="push"></span>${themeButton()}<button class="btn icon plain" id="more" aria-label="More">${icon.more}</button><button class="btn go" id="export">Export PDF</button></div>
+  <div class="rev"><section class="stage" aria-label="Page"><div class="seg modes" role="group" aria-label="Show">${[['page', 'Page'], ['split', 'Compare'], ['video', 'Video']].map(([k, t]) => `<button data-mode="${k}">${t}</button>`).join('')}</div></section><aside class="side"></aside></div>
   <div class="film"><div class="fbar"></div><div class="strip" role="listbox" aria-label="Pages" aria-orientation="horizontal"></div></div></main>`;
   const stage = $('.stage'), side = $('.side'), strip = $('.strip');
 
@@ -43,12 +43,13 @@ export function review(p, { LOGO, route, remove, opts }) {
   }
   function cells() {
     const L = shown();
-    strip.innerHTML = L.length ? L.map(x => `<button class="cell ${x.include ? '' : 'off'}" role="option" data-id="${x.id}" aria-selected="${x.id === cur}" draggable="${filter === 'in'}" tabindex="${x.id === cur ? 0 : -1}"><span class="pic"><img src="${url(x, '.thumb')}" alt="" loading="lazy" draggable="false"></span>${x.kind === 'erased' ? '<span class="era">Erased</span>' : ''}${F.check[1](x) ? '<span class="dot" title="Text may be covered"></span>' : ''}<span class="cap"><span>${esc(x.title)}</span><span class="num">${clock(x.t)}</span></span></button>`).join('')
+    strip.innerHTML = L.length ? L.map(x => `<button class="cell ${x.include ? '' : 'off'}" role="option" data-id="${x.id}" aria-selected="${x.id === cur}" draggable="${filter === 'in'}" tabindex="${x.id === cur ? 0 : -1}"><span class="pic"><img src="${url(x, '.thumb')}" alt="" loading="lazy" draggable="false"></span>${x.kind === 'erased' ? '<span class="tag era">Erased</span>' : F.check[1](x) ? '<span class="tag look">To check</span>' : ''}<span class="cap"><span>${esc(x.title)}</span><span class="num">${clock(x.t)}</span></span></button>`).join('')
       : `<p class="empty">${{ check: 'Nothing left to check.', out: 'Nothing is left out.', in: 'Every page is left out.' }[filter]}</p>`;
     $('[aria-selected=true]', strip)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   function select(id) {
     if (cropping) return;
+    const L = shown(), from = L.findIndex(x => x.id === cur), to = L.findIndex(x => x.id === id);
     cur = id;
     for (const c of $$('.cell', strip)) {
       const on = c.dataset.id === id;
@@ -56,7 +57,7 @@ export function review(p, { LOGO, route, remove, opts }) {
       c.tabIndex = on ? 0 : -1;
       if (on) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-    page();
+    page(from < 0 || from === to ? '' : to > from ? 'in-r' : 'in-l');
   }
   function step(d) {
     const L = shown(), n = L[clamp(L.findIndex(x => x.id === cur) + d, 0, L.length - 1)];
@@ -74,38 +75,50 @@ export function review(p, { LOGO, route, remove, opts }) {
     Object.assign(sh.style, { width: x.w * cw * z + 'px', height: x.h * ch * z + 'px', overflow: cropped ? 'hidden' : '' });
     for (const i of $$('img', sh)) Object.assign(i.style, { width: 100 / cw + '%', height: 100 / ch + '%', left: -100 * c[0] / cw + '%', top: -100 * c[1] / ch + '%' });
   }
-  function page() {
-    const x = at(), L = shown(), i = L.indexOf(x);
+  // the picture from the video always lies on top of the page; `--cut` says from where on it can be seen
+  const line = () => ({ page: 100, split: cut, video: 0 })[mode];
+  function show(m) {
+    mode = m;
+    const x = at(), sh = $('.sheet', stage);
+    if (!x || !sh) return;
+    sh.dataset.show = m;
+    sh.style.setProperty('--cut', line() + '%');
+    $('.knob', sh).tabIndex = m === 'split' ? 0 : -1;
+    $$('.modes button', stage).forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+    $$('.spot', sh).forEach(s => { s.hidden = m !== 'page'; });
+    fit();
+  }
+  function page(motion = '') {
+    const x = at(), L = shown(), i = L.indexOf(x), modes = $('.modes', stage);
+    $$(':scope>:not(.modes)', stage).forEach(e => e.remove());
+    modes.hidden = !x;
     if (!x) {
-      stage.innerHTML = '';
       side.innerHTML = '<p class="soft">Choose a page below.</p>';
       return;
     }
     stage.classList.toggle('out', !x.include);
-    const raw = mode === 'page' ? '' : `<img class="raw" ${mode === 'video' ? 'style="clip-path:none"' : ''} src="${url(x, '.raw')}" alt="The same moment in the video" draggable="false">`;
-    const knob = mode === 'split' ? `<button class="knob" role="slider" aria-label="Compare page and video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(cut)}"></button><span class="side-tag" style="left:10px">Page</span><span class="side-tag" style="right:10px">Video</span>` : '';
-    const spots = mode === 'page' && !x.crop && !cropping && F.check[1](x) ? x.spots.map(s => `<span class="spot" style="left:${s[0] * 100}%;top:${s[1] * 100}%;width:${(s[2] - s[0]) * 100}%;height:${(s[3] - s[1]) * 100}%"></span>`).join('') : '';
-    stage.innerHTML = `<div class="sheet" style="--cut:${cut}%"><img src="${url(x)}" alt="${esc(x.title)}" draggable="false">${raw}${knob}${spots}</div>
-    <button class="nav l" aria-label="Previous page" ${i <= 0 ? 'disabled' : ''}>${icon.left}</button><button class="nav r" aria-label="Next page" ${i >= L.length - 1 ? 'disabled' : ''}>${icon.right}</button>`;
-    fit();
+    const spots = !x.crop && !cropping && F.check[1](x) ? x.spots.map(s => `<span class="spot" style="left:${s[0] * 100}%;top:${s[1] * 100}%;width:${(s[2] - s[0]) * 100}%;height:${(s[3] - s[1]) * 100}%"></span>`).join('') : '';
+    modes.insertAdjacentHTML('afterend', `<div class="sheet ${motion}" data-show="${mode}" style="--cut:${line()}%;view-transition-name:page"><img src="${url(x)}" alt="${esc(x.title)}" draggable="false"><img class="raw" src="${url(x, '.raw')}" alt="" draggable="false">
+    <button class="knob" role="slider" aria-label="Compare page and video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(cut)}"></button><span class="side-tag tag" style="left:10px">Page</span><span class="side-tag tag" style="right:10px">Video</span>${spots}</div>
+    <button class="nav l" aria-label="Previous page" ${i <= 0 ? 'disabled' : ''}>${icon.left}</button><button class="nav r" aria-label="Next page" ${i >= L.length - 1 ? 'disabled' : ''}>${icon.right}</button>`);
+    show(mode);
     details(x);
     // load the neighbours ahead, so stepping through pages feels instant
     for (const n of [L[i + 1], L[i - 1]]) if (n) new Image().src = url(n);
   }
   function details(x) {
     const v = x.visits.map(a => `${clock(a[0])} to ${clock(a[1])}`), facts = [];
-    if (!x.include) facts.push(['--faint', 'Left out', x.reason]);
-    if (x.kind === 'erased') facts.push(['--bad', 'Wiped off later', 'This is how the board looked before the teacher erased it.']);
-    else if (!x.checked) facts.push(['--warn', 'Some text may be covered', 'The presenter never moved away from the marked spot. Compare with the video and add a note if something is missing.']);
-    else if (x.recovered) facts.push(['--good', 'Covered text recovered', 'Taken from moments when the presenter moved aside.']);
-    else facts.push(['--good', 'Nothing covered', x.views > 1 ? `Put together from ${x.views} views of this board.` : 'Taken from one view of this board.']);
-    if (x.visits.length > 1) facts.push(['--blue', `Shown ${x.visits.length} times`, v.slice(0, 5).join(', ') + (v.length > 5 ? ' and more' : '')]);
+    if (!x.include) facts.push(['', 'off', 'Left out', x.reason]);
+    if (x.kind === 'erased') facts.push(['red', 'eraser', 'Wiped off later', 'This is how the board looked before the teacher erased it.']);
+    else if (!x.checked) facts.push(['amber', 'alert', 'Some text may be covered', 'The presenter never moved away from the marked spot. Compare with the video and add a note if something is missing.']);
+    else if (x.recovered) facts.push(['green', 'check', 'Covered text recovered', 'Taken from moments when the presenter moved aside.']);
+    else facts.push(['green', 'check', 'Nothing covered', x.views > 1 ? `Put together from ${x.views} views of this board.` : 'Taken from one view of this board.']);
+    if (x.visits.length > 1) facts.push(['blue', 'time', `Shown ${x.visits.length} times`, v.slice(0, 5).join(', ') + (v.length > 5 ? ' and more' : '')]);
     side.innerHTML = `<div><textarea class="ttl" rows="1" aria-label="Page title" maxlength="200">${esc(x.title)}</textarea><p class="soft num" style="margin-top:6px">${x.kind === 'erased' ? 'At ' + clock(x.t) : `On screen for ${clock(x.seconds)}, from ${clock(x.t)}`}${x.link ? ` <a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Watch</a>` : ''}</p></div>
-    <div class="seg" role="group" aria-label="Show">${[['page', 'Page'], ['split', 'Compare'], ['video', 'Video']].map(([k, t]) => `<button data-mode="${k}" aria-pressed="${k === mode}">${t}</button>`).join('')}</div>
-    <div>${facts.map(([c, t, s]) => `<div class="fact" style="--c:var(${c},#7aa7ff)"><div><b>${esc(t)}</b><p>${esc(s)}</p></div></div>`).join('')}</div>
+    <div class="facts">${facts.map(([c, i, t, d]) => `<div class="fact" style="--c:var(--${c || 'soft'});--w:var(--${c ? c + '-wash' : 'sunk'})"><i>${icon[i]}</i><div><b>${esc(t)}</b><p>${esc(d)}</p></div></div>`).join('')}</div>
     <label class="memo">Note under the page<textarea id="note" rows="2" maxlength="1000" placeholder="${x.checked ? 'Optional' : 'What does the covered part say?'}">${esc(x.note)}</textarea></label>
     <div class="tools"><button class="tool" id="crop">${icon.crop}${x.crop ? 'Change crop' : 'Crop'}</button><button class="tool" id="inc">${x.include ? icon.off + 'Leave out' : icon.on + 'Put back'}</button></div>
-    <p class="keys"><kbd>←</kbd> <kbd>→</kbd> pages &nbsp; <kbd>C</kbd> compare &nbsp; <kbd>Del</kbd> leave out</p>`;
+    <p class="keys"><kbd>←</kbd> <kbd>→</kbd> pages &nbsp; <kbd>C</kbd> compare &nbsp; <kbd>V</kbd> video<br><kbd>Del</kbd> leave out &nbsp; <kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd> move</p>`;
   }
   function toggle() {
     const x = at(), i = shown().indexOf(x);
@@ -168,7 +181,7 @@ export function review(p, { LOGO, route, remove, opts }) {
   stage.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.classList.contains('l')) step(-1);
+    if (b.dataset.mode) { if (!cropping) show(b.dataset.mode); } else if (b.classList.contains('l')) step(-1);
     else if (b.classList.contains('r')) step(1);
     else if (b.dataset.c) endCrop(b.dataset.c);
   };
@@ -176,16 +189,17 @@ export function review(p, { LOGO, route, remove, opts }) {
     const sh = e.target.closest('.sheet');
     if (mode !== 'split' || !sh) return;
     const r = sh.getBoundingClientRect(), move = m => slide((m.clientX - r.left) / r.width * 100);
+    sh.classList.add('live');  // no easing while the pointer leads
     move(e);
     stage.setPointerCapture(e.pointerId);
     stage.onpointermove = move;
-    stage.onpointerup = () => { stage.onpointermove = null; };
+    stage.onpointerup = stage.onpointercancel = () => { stage.onpointermove = null; sh.classList.remove('live'); };
   };
   const slide = v => { cut = clamp(v, 0, 100); $('.sheet', stage).style.setProperty('--cut', cut + '%'); $('.knob', stage).setAttribute('aria-valuenow', Math.round(cut)); };
   side.onclick = e => {
-    const m = e.target.closest('[data-mode]'), id = e.target.closest('.tool')?.id;
+    const id = e.target.closest('.tool')?.id;
     if (cropping) return;
-    if (m) { mode = m.dataset.mode; page(); } else if (id === 'crop') crop(); else if (id === 'inc') toggle();
+    if (id === 'crop') crop(); else if (id === 'inc') toggle();
   };
   side.onchange = e => {
     const x = at(), v = e.target.value.trim();
@@ -225,8 +239,8 @@ export function review(p, { LOGO, route, remove, opts }) {
     const L = shown(), i = L.findIndex(x => x.id === cur), back = e.key === 'ArrowLeft', side_ = back || e.key === 'ArrowRight';
     if (side_ && e.target.matches('.knob')) { e.preventDefault(); return slide(cut + (back ? -3 : 3)); }
     if (side_ && e.altKey) { e.preventDefault(); if (filter === 'in' && (back ? i > 0 : i < L.length - 1)) move(cur, (back ? L[i - 1] : L[i + 2])?.id); return; }
-    const show = m => { mode = mode === m ? 'page' : m; page(); };
-    const act = { ArrowLeft: () => step(-1), ArrowRight: () => step(1), Home: () => step(-1e6), End: () => step(1e6), Delete: toggle, c: () => show('split'), v: () => show('video') }[e.key];
+    const flip = m => show(mode === m ? 'page' : m);
+    const act = { ArrowLeft: () => step(-1), ArrowRight: () => step(1), Home: () => step(-1e6), End: () => step(1e6), Delete: toggle, c: () => flip('split'), v: () => flip('video') }[e.key];
     if (act) { e.preventDefault(); act(); }
   };
   addEventListener('keydown', key);
@@ -258,17 +272,38 @@ export function review(p, { LOGO, route, remove, opts }) {
 }
 
 // ================================================================ export
+const PAPERS = { a4: 841.89 / 595.28, letter: 792 / 612, screen: 960 / 540 };  // the same as in core/pdf.py
+
 function exporting(p, ready) {
   const pdf = saved('pdf', PDF), inc = p.list.filter(x => x.include), left = inc.filter(x => !x.checked && !x.note).length;
   if (!inc.length) return toast('Every page is left out. Put at least one back first.');
+  const pic = x => `/files/${encodeURIComponent(p.id)}/${x.file}`;
   const seg = (k, L) => `<div class="seg" role="group">${L.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(pdf[k]) === String(v)}">${t}</button>`).join('')}</div>`;
   const chk = (k, t) => `<label class="check"><input type="checkbox" data-p="${k}" ${pdf[k] ? 'checked' : ''}><span>${t}</span></label>`;
-  const d = dialog(`<div class="dlg"><div><h2>Export ${plural(inc.length, 'page')}</h2>${left ? `<p class="soft" style="margin-top:4px">${plural(left, 'page')} may have covered text. The PDF says so under ${left === 1 ? 'that page' : 'those pages'}.</p>` : ''}</div>
-  <div class="row"><span class="soft">Paper</span>${seg('paper', [['a4', 'A4'], ['letter', 'Letter'], ['screen', 'Screen 16:9']])}</div>
-  <div class="row"><span class="soft">Pages per sheet</span>${seg('per_page', [[1, '1'], [2, '2'], [4, '4']])}</div>
-  <div class="row"><span class="soft">File size</span>${seg('quality', [['small', 'Small'], ['normal', 'Normal'], ['print', 'Best print']])}</div>
-  <div class="two">${chk('cover', 'Cover')}${chk('contents', 'Contents')}${chk('times', p.url ? 'Times, linked to the video' : 'Times')}${chk('notes', 'Notes under pages')}${p.stats.ocr === 'none' ? '' : chk('search', 'Searchable text')}</div>
-  <div class="acts"><button class="btn plain" data-x>Cancel</button><button class="btn go" id="make">Make PDF</button></div></div>`);
+  const d = dialog(`<div class="exp"><div class="look-pane" aria-hidden="true"><div class="paper"></div></div><div class="dlg"><div><h2>Export ${plural(inc.length, 'page')}</h2><p class="soft" id="sheets" style="margin-top:5px"></p></div>
+  <div class="field"><span>Paper</span>${seg('paper', [['a4', 'A4'], ['letter', 'Letter'], ['screen', 'Screen 16:9']])}</div>
+  <div class="field"><span>Pages per sheet</span>${seg('per_page', [[1, '1'], [2, '2'], [4, '4']])}</div>
+  <div class="field"><span>File size</span>${seg('quality', [['small', 'Small'], ['normal', 'Normal'], ['print', 'Best print']])}</div>
+  <div class="two">${chk('cover', 'Cover')}${chk('contents', 'Contents')}${chk('times', p.url ? 'Times as links' : 'Times')}${chk('notes', 'Notes')}${p.stats.ocr === 'none' ? '' : chk('search', 'Searchable text')}</div>
+  ${left ? `<p class="soft" style="font-size:14px">${plural(left, 'page')} may have covered text. The PDF says so under ${left === 1 ? 'that page' : 'those pages'}.</p>` : ''}
+  <div class="acts"><button class="btn plain" data-x>Cancel</button><button class="btn go" id="make" autofocus>Make PDF</button></div></div></div>`);
+  d.classList.add('wide');
+
+  function preview() {
+    const sheets = [];
+    for (const x of inc) {  // like the PDF: several to a sheet, but never across a chapter
+      const s = sheets.at(-1);
+      if (s && s.length < pdf.per_page && s.at(-1).section === x.section) s.push(x); else sheets.push([x]);
+    }
+    const toc = pdf.contents && inc.filter(x => x.kind !== 'erased').length > 1, plus = [pdf.cover && 'a cover', toc && 'contents'].filter(Boolean).join(' and ');
+    $('#sheets', d).textContent = `${plural(sheets.length, 'sheet')} of paper${plus ? `, plus ${plus}` : ''}.`;
+    const first = sheets.find(s => s.length === pdf.per_page) || sheets[0], one = pdf.per_page === 1, more = sheets.length + pdf.cover + toc;
+    const box = $('.paper', d);
+    box.style.aspectRatio = PAPERS[pdf.paper];
+    box.innerHTML = `${more > 2 ? '<div class="p back2"></div>' : ''}${more > 1 ? '<div class="p back1"></div>' : ''}<div class="p"><div class="body"><div class="hd"><span>${one ? esc(first[0].title) : ''}</span><span>${one && pdf.times ? clock(first[0].t) : ''}</span></div>
+    <div class="slots n${pdf.per_page}">${first.map(x => `<div><img src="${pic(x)}" alt=""></div>`).join('')}</div></div></div>`;
+  }
+  preview();
   d.addEventListener('click', e => {
     const b = e.target.closest('[data-k]');
     if (e.target.closest('[data-x]')) return d.close();
@@ -277,8 +312,9 @@ function exporting(p, ready) {
     pdf[k] = k === 'per_page' ? Number(b.dataset.v) : b.dataset.v;
     keep('pdf', pdf);
     $$(`[data-k=${k}]`, d).forEach(q => q.setAttribute('aria-pressed', q === b));
+    preview();
   });
-  d.addEventListener('change', e => { const k = e.target.dataset.p; if (k) { pdf[k] = e.target.checked; keep('pdf', pdf); } });
+  d.addEventListener('change', e => { const k = e.target.dataset.p; if (k) { pdf[k] = e.target.checked; keep('pdf', pdf); preview(); } });
   $('#make', d).onclick = async e => {
     e.target.disabled = true;
     e.target.textContent = 'Writing';
@@ -286,7 +322,8 @@ function exporting(p, ready) {
       await ready();
       const r = await post(`/api/projects/${p.id}/export`, pdf), copy = window.pywebview?.api?.save;
       if (!d.open) return toast('Your PDF is ready');
-      $('.dlg', d).innerHTML = `<h2>Your PDF is ready</h2><div class="ready">${icon.pdf}<div><b>${esc(r.name)}</b><span class="soft">${plural(inc.length, 'page')}, ${bytes(r.size)}</span></div></div><div class="acts"><button class="btn plain" id="show">Show in folder</button>${copy ? '<button class="btn go" id="copy">Save a copy</button>' : `<a class="btn go" href="${esc(r.url)}" download>Download</a>`}</div>`;
+      d.classList.remove('wide');
+      d.firstElementChild.outerHTML = `<div class="done-pane ready"><div class="stack">${[inc[2], inc[1], inc[0]].filter(Boolean).map(x => `<img src="${pic(x)}" alt="">`).join('')}</div><h2>Your PDF is ready</h2><p class="soft"><b>${esc(r.name)}</b><br>${plural(inc.length, 'page')}, ${bytes(r.size)}</p><div class="acts"><button class="btn" id="show">${icon.folder}Show in folder</button>${copy ? '<button class="btn go" id="copy">Save a copy</button>' : `<a class="btn go" href="${esc(r.url)}" download>Download</a>`}</div></div>`;
       $('#show', d).onclick = () => post(`/api/projects/${p.id}/reveal`, { name: r.name }).catch(fail);
       if (copy) $('#copy', d).onclick = async () => { if (await copy(r.path, r.name)) toast('Saved'); };
       $('.go', d).focus();

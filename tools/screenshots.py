@@ -48,7 +48,7 @@ def main() -> None:
         g.on("pageerror", lambda e: bad.append(str(e)))
 
         def shot(name: str) -> None:
-            g.wait_for_timeout(350)
+            g.wait_for_timeout(700)
             g.screenshot(path=a.out / f"{name}.png")
             print(name)
 
@@ -57,11 +57,12 @@ def main() -> None:
         if not app.state.store.all():
             g.fill("[name=src]", str(a.video))
             g.click(".ask .btn")
-            g.wait_for_selector(".cell.new:nth-child(3)", timeout=600_000)
+            g.wait_for_selector(".leaf:nth-child(3)", timeout=600_000)
             shot("working")
             g.wait_for_selector(".stage .sheet", timeout=900_000)
             g.goto("http://127.0.0.1:8765/")
         g.wait_for_selector(".proj img")
+        g.wait_for_timeout(5500)  # the picture has played once
         shot("home")
         g.click(".proj")
         g.wait_for_selector(".sheet img")
@@ -80,6 +81,10 @@ def main() -> None:
         shot("export")
         g.click("#make")
         g.wait_for_selector(".ready", timeout=120_000)
+        g.keyboard.press("Escape")
+        g.click("[data-theme-switch]")
+        g.click(".cell:nth-child(2)")
+        shot("dark")
         pdf = next(home.glob("*/*.pdf"))
         b.close()
     _sheets(pdf, a.out / "pdf.png")
@@ -96,7 +101,7 @@ def _sheets(pdf: Path, out: Path) -> None:
     d = pdfium.PdfDocument(pdf)
     ims = [d[i].render(scale=1.5).to_pil().convert("RGB") for i in range(min(6, len(d)))]
     w, h, g = *ims[0].size, 36
-    s = Image.new("RGB", (3 * w + 4 * g, 2 * h + 3 * g), (32, 35, 41))
+    s = Image.new("RGB", (3 * w + 4 * g, 2 * h + 3 * g), (233, 237, 242))
     for i, m in enumerate(ims):
         s.paste(m, (g + (i % 3) * (w + g), g + (i // 3) * (h + g)))
     s.resize((s.width // 2, s.height // 2), Image.LANCZOS).save(out)

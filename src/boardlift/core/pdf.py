@@ -172,32 +172,38 @@ def export(p: Project, root: Path, out: Path, o: Layout, job: Job) -> Path:
             c.setSubject(f"Boards from a lecture by {p.video['channel']}")
 
         if o.cover:
-            c.setFillColor(HexColor("#16181d"))
-            c.rect(0, 0, W, H, fill=1, stroke=0)
-            f = face(p.title, True)
-            lines = simpleSplit(p.title, f, 34, W - 150)[:4]
-            y = H * 0.56 + 20 * len(lines)
-            c.setFillColor(HexColor("#ffd84d"))
-            c.rect(60, y - 40 * len(lines) + 24, 6, 40 * len(lines), fill=1, stroke=0)
-            c.setFillColor(HexColor("#ffffff"))
-            c.setFont(f, 34)
-            for q in lines:
-                c.drawString(84, y, q)
-                y -= 40
-            c.setFillColor(HexColor("#b6bcc8"))
-            c.setFont("BL", 13)
-            y -= 8
+            f, size, x = face(p.title, True), 36, 52
+            lines = simpleSplit(p.title, f, size, W - 2 * x)[:3]
+            y = H - 82
+            for q in lines:  # the title under a highlighter, like in the app
+                c.setFillColor(HexColor("#ffd84d"))
+                c.roundRect(x - 7, y - 10, pdfmetrics.stringWidth(q, f, size) + 14, size + 6, 4, fill=1, stroke=0)
+                c.setFillColor(ink)
+                c.setFont(f, size)
+                c.drawString(x, y, q)
+                y -= size + 11
             who = p.video.get("channel") or ""
-            info = [f"{len(pages)} pages" + (f" from a {clock(p.video['duration'])} lecture" if p.video.get("duration") else "")]
+            info = [f"{len(pages)} pages" + (f" from a {clock(p.video['duration'])} lecture" if p.video.get("duration") else "") + (f" by {who}" if who else "")]
             if who:
-                info.insert(0, f"Lecture by {who}")
                 info.append(f"The content belongs to {who}. For personal study.")
             if linked:
                 info.append("Tap the time on a page to open that moment in the video.")
+            c.setFillColor(soft)
             for q in info:
                 c.setFont(face(q), 13)
-                c.drawString(84, y, q)
-                y -= 21
+                c.drawString(x, y, short(q, face(q), 13, W - 2 * x))
+                y -= 20
+            # the first board runs off the bottom of the page
+            im = picture(root, next((q for q in pages if q.kind != "erased"), pages[0]))
+            ih, iw = im.shape[:2]
+            dw = W - 2 * x
+            dh, top = dw * ih / iw, y - 8
+            small = im if iw <= max_px else cv2.resize(im, (max_px, max(1, round(ih * max_px / iw))), interpolation=cv2.INTER_AREA)
+            _ok, b = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, jpg, cv2.IMWRITE_JPEG_OPTIMIZE, 1])
+            c.drawImage(ImageReader(io.BytesIO(b.tobytes())), x, top - dh, dw, dh)
+            c.setStrokeColor(line)
+            c.setLineWidth(1)
+            c.rect(x, top - dh, dw, dh, fill=0, stroke=1)
             c.bookmarkPage("cover")
             c.addOutlineEntry("Cover", "cover", 0)
             c.showPage()
