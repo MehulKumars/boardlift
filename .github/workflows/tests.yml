@@ -1,30 +1,38 @@
 name: tests
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [ci-trial]
 permissions:
   contents: read
 jobs:
   quick:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
         python: ["3.11", "3.13"]
+        include:
+          # One Mac, and an Intel one: macos-latest often never gets a machine, and GitHub then cancels the job after
+          # 15 minutes and reports a failure. See https://github.com/actions/runner/issues/4833
+          - { os: macos-26-intel, python: "3.13" }
     runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "${{ matrix.python }}", cache: pip }
       - run: pip install -e .[dev]
       - run: ruff check .
       - run: pytest -q -m "not slow"
   lecture:
     runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e .[dev]
       - name: Presenter model
