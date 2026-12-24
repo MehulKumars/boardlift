@@ -165,7 +165,10 @@ def _gaps(im: np.ndarray, known: np.ndarray, vh: float) -> np.ndarray:
     paper = int(paper_color(im, known).astype(int).sum() // 3)
     dark = (np.abs(g - paper) > 110) & (im.max(2).astype(np.int16) - im.min(2) < 40) & known
     d, k = dark.sum(1), known.sum(1)
-    line = (d > 0.9 * k) & (k > 0.3 * known.shape[1])
+    # with a teacher in front, only a short piece of the gap may be known. That is enough if it starts at the rim
+    w = known.shape[1]
+    rim = max(3, int(0.03 * w))
+    line = (d > 0.9 * k) & ((k > 0.3 * w) | ((k > 0.12 * w) & (dark[:, :rim].any(1) | dark[:, -rim:].any(1))))
     i, n = 0, len(line)
     while i < n:
         if not line[i]:

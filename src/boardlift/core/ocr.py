@@ -88,14 +88,41 @@ def _read_windows(im: np.ndarray) -> list[Line]:
 
 
 def _read_tesseract(im: np.ndarray) -> list[Line]:
+    lines = _tesseract(im, 11)
+    for x, y, w, h in _bars(im):
+        # Tesseract passes over light text on a coloured bar, which is how most slides write their heading
+        pad = max(4, h // 5)
+        bar = cv2.copyMakeBorder(255 - im[y : y + h, x : x + w].max(2), pad, pad, pad, pad, cv2.BORDER_REPLICATE)
+        got = [[Word(q.text, q.x - pad + x, q.y - pad + y, q.w, q.h) for q in ln] for ln in _tesseract(cv2.normalize(bar, None, 0, 255, cv2.NORM_MINMAX), 7)]
+        if got:
+            lines = [ln for ln in lines if not all(x <= q.x + q.w / 2 <= x + w and y <= q.y + q.h / 2 <= y + h for q in ln)] + got
+    return lines
+
+
+def _tesseract(im: np.ndarray, mode: int) -> list[Line]:
     _ok, b = cv2.imencode(".png", im)
-    r = subprocess.run(["tesseract", "stdin", "stdout", "--psm", "11", "tsv"], input=b.tobytes(), capture_output=True, creationflags=NO_WINDOW, timeout=90)
+    r = subprocess.run(["tesseract", "stdin", "stdout", "--psm", str(mode), "tsv"], input=b.tobytes(), capture_output=True, creationflags=NO_WINDOW, timeout=90)
     lines: dict[tuple, Line] = {}
     for row in csv.DictReader(io.StringIO(r.stdout.decode("utf-8", "replace")), delimiter="\t", quoting=csv.QUOTE_NONE):
         t = (row.get("text") or "").strip()
         if t and float(row.get("conf") or 0) > 40:
             lines.setdefault((row["block_num"], row["par_num"], row["line_num"]), []).append(Word(t, float(row["left"]), float(row["top"]), float(row["width"]), float(row["height"])))
     return list(lines.values())
+
+
+def _bars(im: np.ndarray) -> list[tuple[int, int, int, int]]:
+    """Wide dark bars with a line of light text on them."""
+    h, w = im.shape[:2]
+    f = max(1.0, w / 640)
+    g = cv2.cvtColor(cv2.resize(im, (round(w / f), max(1, round(h / f))), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+    if np.median(g) < 110:  # a dark board is no bar, and is read well as it is
+        return []
+    n, _, st, _ = cv2.connectedComponentsWithStats((cv2.medianBlur(g, 9) < 140).astype(np.uint8), connectivity=4)
+    out = []
+    for x, y, bw, bh, a in st[1:n]:
+        if bw > 0.25 * g.shape[1] and 12 <= bh <= 0.17 * g.shape[0] and a > 0.75 * bw * bh and (g[y : y + bh, x : x + bw] > 185).mean() > 0.004:
+            out.append((int(x * f), int(y * f), int(bw * f), int(bh * f)))
+    return sorted(out, key=lambda b: b[1])[:6]
 
 
 def title(lines: list[Line], w: int, h: int) -> str:

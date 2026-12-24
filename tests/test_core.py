@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 import pytest
 
@@ -104,6 +105,17 @@ def test_misread_handwriting_gives_no_title():
     junk = [line("Cnmoss VaLue Mu.u;plieh pndue.&) Ac±ivity"), line("lQanh t dhoQ inbbuMenfr teuoFq")]
     assert not ocr.readable(junk)
     assert ocr.title(junk, 900, 500) == ""
+
+
+def test_heading_bars_are_found_for_tesseract():
+    im = np.full((900, 1600, 3), 250, np.uint8)
+    im[40:110, 50:1550] = (110, 74, 32)
+    cv2.putText(im, "Inside the Earth", (80, 92), cv2.FONT_HERSHEY_SIMPLEX, 1.6, (255, 255, 255), 3, cv2.LINE_AA)
+    im[300:360, 50:1550] = (110, 74, 32)  # a bar without text is decoration
+    bars = ocr._bars(im)
+    assert len(bars) == 1
+    assert abs(bars[0][1] - 40) < 8
+    assert ocr._bars(255 - im) == []  # a dark board is read as it is
 
 
 @pytest.mark.parametrize("msg,want", [("ERROR: [youtube] Private video. Sign in", "private"), ("Sign in to confirm you're not a bot", "sign-in"), ("<urlopen error timed out>", "internet"), ("HTTP Error 403: Forbidden", "refused")])

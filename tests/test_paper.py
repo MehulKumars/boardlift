@@ -36,6 +36,14 @@ def test_viewer_margins_are_removed_and_pages_separated():
     assert all(abs(c.x0 - 160) < 12 and abs(c.x1 - 1060) < 12 for c in cuts)
 
 
+def test_a_gap_mostly_hidden_by_the_teacher_still_splits():
+    a, b = slide(), slide(text="Second page of the same document")
+    doc = np.vstack([a, np.full((40, 900, 3), (58, 50, 46), np.uint8), b])
+    ok = seen(doc)
+    ok[495:545, 240:] = False  # only the left quarter of the gap was ever visible
+    assert len(paper.split(doc, ok, (900, 500))) == 2
+
+
 def test_dark_title_bar_is_not_a_page_gap():
     im = slide()
     im[10:60, 30:870] = (60, 84, 60)
