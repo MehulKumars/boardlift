@@ -18,18 +18,23 @@ FINE = 16384  # descriptors are kept as 16-bit integers of this scale
 
 
 class Feat:
-    """What is remembered about a view. A long lecture has hundreds of them in memory at once, so the masks are packed
-    to one bit per pixel and the descriptors to 16 bits."""
+    """What is remembered about a view. A long lecture has hundreds of them in memory at once, so the picture is
+    compressed without loss, the masks are packed to one bit per pixel and the descriptors to 16 bits."""
 
-    __slots__ = ("_ink", "_ok", "de", "f", "g", "pt")
+    __slots__ = ("_g", "_ink", "_ok", "de", "f", "pt", "shape")
 
     def __init__(self, g: np.ndarray, ok: np.ndarray, pt: np.ndarray, de: np.ndarray, ink: np.ndarray, f: float):
-        self.g, self.pt, self.f = g, pt, f  # f: full-size pixels per feature pixel
+        self.shape, self.pt, self.f = g.shape, pt, f  # f: full-size pixels per feature pixel
+        self._g = cv2.imencode(".png", g, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1]
         self.de = np.rint(de * FINE).astype(np.int16)
         self._ok, self._ink = np.packbits(ok > 0), np.packbits(ink > 0)
 
     def _open(self, bits: np.ndarray) -> np.ndarray:
-        return np.unpackbits(bits, count=self.g.size).reshape(self.g.shape)
+        return np.unpackbits(bits, count=self.shape[0] * self.shape[1]).reshape(self.shape)
+
+    @property
+    def g(self) -> np.ndarray:
+        return cv2.imdecode(self._g, cv2.IMREAD_GRAYSCALE)
 
     @property
     def ok(self) -> np.ndarray:
@@ -142,8 +147,8 @@ def match(i: int, j: int, A: Feat, B: Feat) -> Edge | None:
     s, rot = float(np.hypot(M[0, 0], M[1, 0])), abs(float(np.arctan2(M[1, 0], M[0, 0])))
     if inl.sum() < 12 or rot > 0.02 or not 0.15 < s < 6.5:
         return None
-    h, w = A.g.shape
-    H2, W2 = B.g.shape
+    h, w = A.shape
+    H2, W2 = B.shape
     one = np.ones((7, 7), np.uint8)
     a_ok, b_ok = A.ok, B.ok
     if s <= 1:  # compare at the coarser of the two
@@ -314,17 +319,18 @@ def hidden_boxes(edges: list[Edge], F: list[Feat], runs: list[Run], zones: dict[
                 continue
             per[lay] = per.get(lay, 0) + 1
             A, B = F[i], F[j]
-            h, w = A.g.shape
+            h, w = A.shape
+            ag, bg = A.g, B.g
             if lay not in miss:
                 miss[lay], seen[lay], stuck[lay], both[lay] = (np.zeros((h, w), np.float32) for _ in range(4))
                 moved[lay] = 0
-            b = cv2.warpAffine(B.g, M, (w, h), flags=cv2.INTER_LINEAR, borderValue=0)
+            b = cv2.warpAffine(bg, M, (w, h), flags=cv2.INTER_LINEAR, borderValue=0)
             ok = (cv2.warpAffine(B.ok, M, (w, h), flags=cv2.INTER_NEAREST) > 0) & (A.ok > 0)
             want = (ink(b) > 0) & ok
             flat = cv2.dilate(A.ink, np.ones((9, 9), np.uint8)) == 0
             seen[lay] += want
             miss[lay] += want & flat
-            stuck[lay] += (cv2.absdiff(A.g, B.g) < 9) & (cv2.absdiff(A.g, b) > 34) & ok
+            stuck[lay] += (cv2.absdiff(ag, bg) < 9) & (cv2.absdiff(ag, b) > 34) & ok
             both[lay] += ok
             moved[lay] += 1
     cards: dict[int, tuple[int, int, int, int]] = {}
@@ -354,7 +360,7 @@ def hidden_boxes(edges: list[Edge], F: list[Feat], runs: list[Run], zones: dict[
             box = _card(miss[lay], seen[lay], zs)
             if box:
                 cards[lay] = box
-    h, w = next(iter(F)).g.shape if F else (1, 1)
+    h, w = next(iter(F)).shape if F else (1, 1)
     for lay, z in zones.items():
         full = np.zeros((h, w), np.uint8)
         # a stretch without scrolling can't prove anything by itself; a neighbour with the same arrangement can
@@ -377,7 +383,7 @@ def _writing_in(box: tuple[int, int, int, int], lay: int, F: list[Feat], runs: l
     mine = [F[q.id] for q in runs if q.layout == lay and q.steady]
     if not mine:
         return False
-    h, w = mine[0].g.shape
+    h, w = mine[0].shape
     free = cv2.dilate(cv2.resize(zone.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST), np.ones((w // 40,) * 2, np.uint8))[r] == 0
     if free.sum() < 0.04 * free.size:  # the presenter fills the box; their outline proves nothing
         free = np.ones_like(free)

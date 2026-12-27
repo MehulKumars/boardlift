@@ -478,11 +478,11 @@ class Maker:
         if first:  # page i drawn into page j
             src, dst, M = A, B, np.float32([[s * A.f / B.f, 0, t[0] / B.f], [0, s * A.f / B.f, t[1] / B.f]])
             total = A.ink.sum()
-            back = cv2.warpAffine(cv2.dilate(dst.ink, np.ones((5, 5), np.uint8)), M, (src.g.shape[1], src.g.shape[0]), flags=cv2.INTER_NEAREST | cv2.WARP_INVERSE_MAP)
+            back = cv2.warpAffine(cv2.dilate(dst.ink, np.ones((5, 5), np.uint8)), M, src.shape[::-1], flags=cv2.INTER_NEAREST | cv2.WARP_INVERSE_MAP)
             return float((src.ink & back).sum() / max(1, total))
         src, dst = B, A
         M = np.float32([[A.f / B.f * s, 0, t[0] / B.f], [0, A.f / B.f * s, t[1] / B.f]])
-        back = cv2.warpAffine(cv2.dilate(dst.ink, np.ones((5, 5), np.uint8)), M, (src.g.shape[1], src.g.shape[0]), flags=cv2.INTER_NEAREST)
+        back = cv2.warpAffine(cv2.dilate(dst.ink, np.ones((5, 5), np.uint8)), M, src.shape[::-1], flags=cv2.INTER_NEAREST)
         return float((src.ink & back).sum() / max(1, src.ink.sum()))
 
 
