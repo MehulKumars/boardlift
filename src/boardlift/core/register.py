@@ -14,14 +14,30 @@ from .views import ViewStore
 FW = 960  # features are taken at this width
 
 
-@dataclass
+FINE = 16384  # descriptors are kept as 16-bit integers of this scale
+
+
 class Feat:
-    g: np.ndarray
-    ok: np.ndarray
-    pt: np.ndarray
-    de: np.ndarray
-    ink: np.ndarray
-    f: float  # full-size pixels per feature pixel
+    """What is remembered about a view. A long lecture has hundreds of them in memory at once, so the masks are packed
+    to one bit per pixel and the descriptors to 16 bits."""
+
+    __slots__ = ("_ink", "_ok", "de", "f", "g", "pt")
+
+    def __init__(self, g: np.ndarray, ok: np.ndarray, pt: np.ndarray, de: np.ndarray, ink: np.ndarray, f: float):
+        self.g, self.pt, self.f = g, pt, f  # f: full-size pixels per feature pixel
+        self.de = np.rint(de * FINE).astype(np.int16)
+        self._ok, self._ink = np.packbits(ok > 0), np.packbits(ink > 0)
+
+    def _open(self, bits: np.ndarray) -> np.ndarray:
+        return np.unpackbits(bits, count=self.g.size).reshape(self.g.shape)
+
+    @property
+    def ok(self) -> np.ndarray:
+        return self._open(self._ok)
+
+    @property
+    def ink(self) -> np.ndarray:
+        return self._open(self._ink)
 
 
 @dataclass
@@ -80,7 +96,7 @@ def candidates(F: list[Feat], job: Job, top: int = 7, near: int = 3) -> list[tup
     """
     n, per = len(F), 160
     pairs = {(i, j) for i in range(n) for j in range(i + 1, min(n, i + near + 1))}
-    pick = [f.de[:: max(1, len(f.de) // per)][:per] for f in F]
+    pick = [f.de[:: max(1, len(f.de) // per)][:per].astype(np.float32) / FINE for f in F]
     own = np.concatenate([np.full(len(p), i, np.int32) for i, p in enumerate(pick)]) if n else np.zeros(0, np.int32)
     bank = np.concatenate(pick) if n else np.zeros((0, 128), np.float32)
     start = np.concatenate([[0], np.cumsum([len(p) for p in pick])])
@@ -101,15 +117,20 @@ def candidates(F: list[Feat], job: Job, top: int = 7, near: int = 3) -> list[tup
     return sorted(pairs)
 
 
+def nearest(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """For every descriptor in `a`: which one in `b` is most alike, how much, and how much the runner-up is."""
+    sim = a.astype(np.float32) @ b.astype(np.float32).T / FINE**2
+    r = np.arange(len(sim))
+    k = sim.argmax(1)
+    s0 = sim[r, k].copy()
+    sim[r, k] = -1
+    return k, s0, sim.max(1)
+
+
 def match(i: int, j: int, A: Feat, B: Feat) -> Edge | None:
     if len(A.pt) < 12 or len(B.pt) < 12:
         return None
-    sim = A.de @ B.de.T
-    r = np.arange(len(sim))
-    b = sim.argmax(1)
-    s0 = sim[r, b].copy()
-    sim[r, b] = -1
-    s1 = sim.max(1)
+    b, s0, s1 = nearest(A.de, B.de)
     ok = np.sqrt(np.maximum(2 - 2 * s0, 0)) < 0.8 * np.sqrt(np.maximum(2 - 2 * s1, 0))
     if ok.sum() < 12:
         return None
@@ -124,17 +145,18 @@ def match(i: int, j: int, A: Feat, B: Feat) -> Edge | None:
     h, w = A.g.shape
     H2, W2 = B.g.shape
     one = np.ones((7, 7), np.uint8)
+    a_ok, b_ok = A.ok, B.ok
     if s <= 1:  # compare at the coarser of the two
         flag = cv2.INTER_AREA if s < 0.7 else cv2.INTER_LINEAR
-        wa = cv2.warpAffine(A.ok, M, (W2, H2), flags=cv2.INTER_NEAREST)
-        o = cv2.erode(((wa > 0) & (B.ok > 0)).astype(np.uint8), one)
+        wa = cv2.warpAffine(a_ok, M, (W2, H2), flags=cv2.INTER_NEAREST)
+        o = cv2.erode(((wa > 0) & (b_ok > 0)).astype(np.uint8), one)
         src = cv2.GaussianBlur(A.g, (0, 0), 0.5 / s) if s < 0.7 else A.g
         I, J = ink(cv2.warpAffine(src, M, (W2, H2), flags=flag, borderValue=255)) * o, B.ink * o
     else:
         Mi = cv2.invertAffineTransform(M)
         flag = cv2.INTER_AREA if s > 1.4 else cv2.INTER_LINEAR
-        wb = cv2.warpAffine(B.ok, Mi, (w, h), flags=cv2.INTER_NEAREST)
-        o = cv2.erode(((wb > 0) & (A.ok > 0)).astype(np.uint8), one)
+        wb = cv2.warpAffine(b_ok, Mi, (w, h), flags=cv2.INTER_NEAREST)
+        o = cv2.erode(((wb > 0) & (a_ok > 0)).astype(np.uint8), one)
         src = cv2.GaussianBlur(B.g, (0, 0), 0.5 * s) if s > 1.4 else B.g
         J, I = ink(cv2.warpAffine(src, Mi, (w, h), flags=flag, borderValue=255)) * o, A.ink * o
     ni, nj = int(I.sum()), int(J.sum())
