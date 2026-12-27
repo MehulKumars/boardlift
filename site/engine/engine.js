@@ -41,8 +41,19 @@ function bytes(x) {
 async function near() {
   const memory = new WebAssembly.Memory({ initial: 32, maximum: 512 });
   const r = await fetch(new URL('near.wasm', import.meta.url));
-  const { instance } = await WebAssembly.instantiate(await r.arrayBuffer(), { env: { memory, abort() {} } });
-  return (a, b, out) => {
+  const { instance, module } = await WebAssembly.instantiate(await r.arrayBuffer(), { env: { memory, abort() {} } });
+  // the index of a long lecture is big, so it gets memory of its own, which is given back afterwards
+  const index = (bank, start, least) => {
+    const B = bank.getBuffer('i16'), T = start.getBuffer('i32');
+    try {
+      const n = T.data.length - 1, at = 1024, st = at + B.data.length * 2, res = st + T.data.length * 4, pages = Math.ceil((res + n * 4 + 64) / 65536);
+      const own = new WebAssembly.Memory({ initial: pages, maximum: pages });
+      new Int16Array(own.buffer, at, B.data.length).set(B.data); new Int32Array(own.buffer, st, n + 1).set(T.data);
+      const x = new WebAssembly.Instance(module, { env: { memory: own, abort() {} } });
+      return (i, out) => { x.exports.votes(at, st, n, i, least, res); const O = out.getBuffer('i32'); try { O.data.set(new Int32Array(own.buffer, res, n)); } finally { O.release(); } };
+    } finally { B.release(); T.release(); }
+  };
+  const best = (a, b, out) => {
     const A = a.getBuffer('i16'), C = b.getBuffer('i16'), O = out.getBuffer('i32');
     try {
       const n = A.data.length, m = C.data.length, at = 1024, need = at + (n + m) * 2 + O.data.length * 4 + 64;
@@ -54,6 +65,7 @@ async function near() {
       O.data.set(new Int32Array(memory.buffer, res, O.data.length));
     } finally { A.release(); C.release(); O.release(); }
   };
+  return { best, index };
 }
 
 async function start(m) {

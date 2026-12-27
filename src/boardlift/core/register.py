@@ -15,6 +15,7 @@ FW = 960  # features are taken at this width
 
 
 FINE = 16384  # descriptors are kept as 16-bit integers of this scale
+ALIKE = 0.86  # two details this similar are taken for the same one
 
 
 class Feat:
@@ -93,6 +94,22 @@ def features(im: np.ndarray, seen: np.ndarray, n: int = 1800) -> Feat:
     return Feat(g, ok, np.float32([k.pt for k in kp]).reshape(-1, 2), np.sqrt(de / (de.sum(1, keepdims=True) + 1e-6)).astype(np.float32), ink(g) * ok, f)
 
 
+class Index:
+    """One shared index of descriptors that counts how many details of a view turn up in each later view."""
+
+    def __init__(self, pick: list[np.ndarray]):
+        self.pick, self.n = pick, len(pick)
+        self.start = np.concatenate([[0], np.cumsum([len(p) for p in pick])]).astype(np.int32)
+        self.own = np.repeat(np.arange(self.n, dtype=np.int32), np.diff(self.start))
+        self.bank = np.concatenate(pick).astype(np.float32) / FINE
+
+    def votes(self, i: int) -> np.ndarray:
+        a, b = self.start[i], self.start[i + 1]
+        q, k = np.nonzero(self.bank[a:b] @ self.bank[b:].T > ALIKE)
+        hit = np.unique(self.own[b + k].astype(np.int64) * (b - a) + q)  # a detail counts once per view, however often it repeats
+        return np.bincount(hit // (b - a), minlength=self.n)
+
+
 def candidates(F: list[Feat], job: Job, top: int = 7, near: int = 3) -> list[tuple[int, int]]:
     """Which pairs are worth a close look?
 
@@ -101,21 +118,14 @@ def candidates(F: list[Feat], job: Job, top: int = 7, near: int = 3) -> list[tup
     """
     n, per = len(F), 160
     pairs = {(i, j) for i in range(n) for j in range(i + 1, min(n, i + near + 1))}
-    pick = [f.de[:: max(1, len(f.de) // per)][:per].astype(np.float32) / FINE for f in F]
-    own = np.concatenate([np.full(len(p), i, np.int32) for i, p in enumerate(pick)]) if n else np.zeros(0, np.int32)
-    bank = np.concatenate(pick) if n else np.zeros((0, 128), np.float32)
-    start = np.concatenate([[0], np.cumsum([len(p) for p in pick])])
-    for i, p in enumerate(pick):
+    if not n:
+        return []
+    index = Index([f.de[:: max(1, len(f.de) // per)][:per] for f in F])
+    for i in range(n - 1):  # only later views: each pair needs one look
         job.progress(i, n, "looking for repeats")
-        if len(p) < 12 or start[i + 1] >= len(bank):
+        if len(index.pick[i]) < 12:
             continue
-        # only later views: each pair needs one look
-        q, k = np.nonzero(p @ bank[start[i + 1] :].T > 0.86)
-        if len(q) == 0:
-            continue
-        o = own[start[i + 1] + k]
-        hit = np.unique(o.astype(np.int64) * len(p) + q)  # a detail counts once per view, however often it repeats
-        votes = np.bincount(hit // len(p), minlength=n)
+        votes = index.votes(i)
         for j in np.argsort(-votes)[:top]:
             if votes[j] >= 5:
                 pairs.add((i, int(j)))
