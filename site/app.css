@@ -17,7 +17,7 @@ h1{font-size:clamp(2.4rem,4.4vw,3.6rem)}
 h2{font-size:clamp(1.9rem,3vw,2.5rem)}
 h3{font:400 1.5rem/1.2 var(--text);letter-spacing:-.01em}
 h1:focus,h2:focus{outline:none}
-img,video{display:block;max-width:100%}
+img,video{display:block;max-width:100%;height:auto}
 button,input,textarea,select{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 a{color:inherit}
@@ -58,6 +58,7 @@ a{color:inherit}
 .field::placeholder{color:#6d6472;opacity:1}
 .field[aria-invalid=true]{border-color:var(--red);border-width:2px}
 .wrong{color:#a32817;font-weight:600}
+.sws{display:grid;gap:14px}
 .sw{display:flex;justify-content:space-between;gap:20px;align-items:center;min-height:48px;cursor:pointer}
 .sw input{appearance:none;flex:none;width:50px;height:30px;margin:0;border:1.5px solid var(--ink);border-radius:20px;background:radial-gradient(circle at 14px 50%,var(--ink) 0 8px,transparent 8.6px) #fffdf8;cursor:pointer}
 .sw input:checked{background:radial-gradient(circle at 33px 50%,#fff 0 8px,transparent 8.6px) var(--green)}
@@ -138,7 +139,7 @@ details pre{white-space:pre-wrap;word-break:break-word;max-height:200px;overflow
 .much{color:#fff;flex:1 1 280px;max-width:400px;position:relative}
 .much h1{font-size:clamp(5rem,9vw,7.5rem);line-height:.9;font-variant-numeric:lining-nums}
 .much p{margin-top:8px}.much .now{font-size:1.25rem;font-weight:650;margin-top:14px}
-.much img{width:230px;margin:26px 0 0 40px;transition:margin-top 1.5s var(--ease)}
+.much img{width:min(230px,24vh);margin:26px 0 0 40px;transition:margin-top 1.5s var(--ease)}
 .work .cols>.sheet{flex:1 1 600px;max-width:780px}
 .found{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr));gap:20px 18px;max-height:min(52vh,520px);overflow:auto;padding:4px;margin:0;list-style:none}
 .found img{width:100%;aspect-ratio:16/9;object-fit:contain}

@@ -176,7 +176,7 @@ function ready() {
     h('main.cols#main', h('div.sheet', h('div.stack',
       h('div.file', pic, h('div', { style: 'min-width:0' }, h('h1', { style: 'font-size:clamp(1.8rem,3.4vw,2.5rem)' }, same ? back.title : pretty(f.name)), facts)),
       h('div.time', { role: 'status' }, time, hint),
-      h('div', sw('people', 'Take the teacher out', dev.phone ? 'Slow on a phone. Better on a computer.' : 'Fills in the board behind them. Turn it off if nobody is in the picture: it\'s much faster.'),
+      h('div.sws', sw('people', 'Take the teacher out', dev.phone ? 'Slow on a phone. Better on a computer.' : 'Fills in the board behind them. Turn it off if nobody is in the picture: it\'s much faster.'),
         sw('erased', 'Keep erased notes', 'Work that was wiped off gets its own page.'), dev.small ? null : sw('gentle', 'Go easy on this computer', 'Slower, but a video call stays smooth.')),
       h('div.row', start_, first))), h('img.side.hide-s', { src: 'art/projector.webp', width: 760, height: 912, alt: '' })));
   show(el, 'Before you start');
@@ -193,6 +193,8 @@ function ready() {
     hint.textContent = tooLong && !S.part ? '' : dev.small ? 'A guess. Keep the screen on and Boardlift open.' : slow && plan.total > 600 ? 'A guess. This browser can\'t use a graphics card, so taking the teacher out is slow. You can use other tabs meanwhile.' : 'A guess, it depends on the lecture. You can use other tabs while it works.';
     if (tooLong && !S.part && !same) hint.append(h('span', `This lecture is ${long(v.duration)} long, which is a lot for a ${dev.word}. `), h('button.lnk', { type: 'button', onclick: () => { S.part = dev.LIMIT; tell(); } }, 'Do the first 20 minutes'), ' or open Boardlift on a computer.');
     else if (S.part) hint.append(' Only the first ', long(v.duration), '. ', h('button.lnk', { type: 'button', onclick: () => { S.part = 0; tell(); } }, 'Do all of it'));
+    const free = await store.room(), want = 5e7 + v.duration / 4 * 2.6e5 * Math.min(1, v.width * v.height / 2073600) * (dev.light() ? 0.4 : 1);
+    if (free < want) hint.append(h('span.wrong', ` There may not be enough free space: about ${size(want)} is needed while it works, and this browser can use ${size(free)}.`));
     const list = await missing(needs({ people: o.people, gpu: await dev.hasGpu() })), mb = sizeOf(list);
     first.textContent = mb > 1e6 ? `The first time, Boardlift downloads its parts: about ${Math.round(mb * 0.62 / 1e6)} MB.` : '';
     start_.disabled = false;
@@ -350,7 +352,7 @@ function found(j) {
   if (!ui || ui.job !== j) return;
   ui.count.textContent = j.found.length ? `${plural(j.found.length, 'page')} so far` : 'Pages land here';
   const last = j.found.at(-1);
-  if (last) { const blank = ui.list.querySelector('.blank'); ui.list.insertBefore(tile(last), blank); if (j.found.length >= 3) blank?.remove(); }
+  if (last) { const blank = ui.list.querySelector('.blank'); if (blank) blank.replaceWith(tile(last)); else ui.list.append(tile(last)); }
 }
 const tile = (x) => h('li', h('img.shot', { src: x.url, alt: `A page from ${clock(x.t)}`, loading: 'lazy' }), h('span.small.soft', clock(x.t), x.erased ? ', erased note' : ''));
 
