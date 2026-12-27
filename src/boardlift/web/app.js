@@ -76,6 +76,14 @@ function home() {
   $('.opts').onclick = e => { const b = e.target.closest('[data-detail]'); if (b) { opts.detail = b.dataset.detail; keep('options', opts); detail(); } };
   $('.opts').onchange = e => { const k = e.target.dataset.opt; if (k) { opts[k] = e.target.checked; keep('options', opts); } };
 
+  // our website opens the app like this. The link is only filled in; starting is up to the person in front of the screen
+  const given = new URLSearchParams(location.search).get('link');
+  if (given && /^https?:\/\//i.test(given)) {
+    src.value = given.slice(0, 2000);
+    history.replaceState(null, '', location.pathname + location.hash);
+    $('.ask .go').focus();
+  }
+
   const start = async source => { try { go((await post('/api/projects', { source, options: opts })).id); } catch (e) { fail(e); } };
   $('.ask').onsubmit = e => { e.preventDefault(); if (src.value.trim()) start(src.value); else src.focus(); };
   drop.onclick = async () => {
