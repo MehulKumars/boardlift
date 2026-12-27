@@ -8,7 +8,7 @@ import * as dev from './device.js';
 
 export const screen = $('#screen'), home = $('#home');
 const APP = 'https://github.com/MehulKumars/boardlift/releases/latest', LOCAL = 'http://127.0.0.1:47123';
-export const S = { file: null, about: null, thumb: '', job: null, opts: { people: !dev.phone, erased: true, gentle: false, ...read('options', {}) } };
+export const S = { file: null, about: null, thumb: '', job: null, opts: { people: true, erased: true, gentle: false, ...read('options', {}) } };
 let leave = null, touched = false;
 
 // ================================================================ getting from screen to screen
@@ -176,7 +176,7 @@ function ready() {
     h('main.cols#main', h('div.sheet', h('div.stack',
       h('div.file', pic, h('div', { style: 'min-width:0' }, h('h1', { style: 'font-size:clamp(1.8rem,3.4vw,2.5rem)' }, same ? back.title : pretty(f.name)), facts)),
       h('div.time', { role: 'status' }, time, hint),
-      h('div.sws', sw('people', 'Take the teacher out', dev.phone ? 'Slow on a phone. Better on a computer.' : 'Fills in the board behind them. Turn it off if nobody is in the picture: it\'s much faster.'),
+      h('div.sws', sw('people', 'Take the teacher out', dev.phone ? 'Fills in the board behind them. Slower on a phone.' : 'Fills in the board behind them. Turn it off if nobody is in the picture: it\'s much faster.'),
         sw('erased', 'Keep erased notes', 'Work that was wiped off gets its own page.'), dev.small ? null : sw('gentle', 'Go easy on this computer', 'Slower, but a video call stays smooth.')),
       h('div.row', start_, first))), h('img.side.hide-s', { src: 'art/projector.webp', width: 760, height: 912, alt: '' })));
   show(el, 'Before you start');
