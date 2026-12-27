@@ -13,6 +13,8 @@
 
 Paste a YouTube link or drop a video file. Boardlift watches the whole lecture and gives you pages you can check, fix and export. It runs on your own PC. There is no account and no upload.
 
+**[Try it in your browser](https://mehulkumars.github.io/boardlift/)**, on a computer or a phone, with nothing to install. The video stays on your device there too.
+
 ## What it does
 
 - **Removes the teacher.** Text behind them is filled in from moments when they moved aside.
@@ -24,6 +26,8 @@ Paste a YouTube link or drop a video file. Boardlift watches the whole lecture a
 ![Left: the page Boardlift made. Right: the same moment in the video, with the teacher in front](docs/media/compare.png)
 
 ## Get it
+
+**In the browser:** [mehulkumars.github.io/boardlift](https://mehulkumars.github.io/boardlift/) opens video files. The Windows app is faster, better for long lectures, and opens links too.
 
 **Windows 10 and 11:** download `Boardlift-windows.zip` from the [latest release](https://github.com/MehulKumars/boardlift/releases/latest), unpack it and start `Boardlift.exe`. Windows may warn about an unknown publisher, because the program isn't signed: choose *More info*, then *Run anyway*.
 
