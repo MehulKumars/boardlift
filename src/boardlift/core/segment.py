@@ -330,10 +330,9 @@ def refine(video: Video, runs: list[Run], s: Samples, layouts: list[Layout], job
     """
     _W, H = video.size
     sh, sw = s.small.shape[1:]
-    extra = [1_000_000]
     grow = np.ones((max(3, sh // 22),) * 2, np.uint8)
 
-    def look(k: int) -> tuple[int, list[tuple[float, float, np.ndarray]]]:
+    def look(k: int) -> tuple[int, list[tuple[float, float, int]]]:
         a, b = runs[k], runs[k + 1]
         t0, t1 = float(s.ts[a.e]), float(s.ts[b.s])
         free = cv2.dilate((layouts[a.layout].zone | layouts[b.layout].zone).astype(np.uint8), grow) == 0
@@ -348,15 +347,16 @@ def refine(video: Video, runs: list[Run], s: Samples, layouts: list[Layout], job
                 parts.append([i])
             else:
                 parts[-1].append(i)
-        # copies, so the other frames of this stretch can be freed
-        return k, [(t0 + p[0] / fps, t0 + (p[-1] + 1) / fps, big[p[-1]].copy()) for p in parts if p[0] == 0 or p[-1] == len(big) - 1 or len(p) / fps >= 0.7]
+        out = []
+        for i, p in enumerate(p for p in parts if p[0] == 0 or p[-1] == len(big) - 1 or len(p) / fps >= 0.7):
+            # straight to disk: a long lecture has thousands of these pictures. Numbers this high mean "between samples"
+            at = 1_000_000 + k * 64 + i
+            if p[-1] < len(big) - 1:  # the state after the change is in the samples already
+                _save(s.path(at), big[p[-1]])
+            out.append((t0 + p[0] / fps, t0 + (p[-1] + 1) / fps, at))
+        return k, out
 
     found = job.map(look, range(len(runs) - 1), workers=min(8, job.workers), label="slide changes")
-
-    def keep(yuv: np.ndarray) -> int:
-        extra[0] += 1
-        _save(s.path(extra[0]), yuv)
-        return extra[0]
 
     calm = [r.n >= 2 for r in runs]
     between: dict[int, list[Run]] = {}
@@ -371,11 +371,11 @@ def refine(video: Video, runs: list[Run], s: Samples, layouts: list[Layout], job
         a.t1, b.t0 = first[1], last[0]
         if first[1] - first[0] >= 0.5:
             calm[k] = True
-            a.frames.append(keep(first[2]))  # the board as it was right before the change
+            a.frames.append(first[2])  # the board as it was right before the change
         if last[1] - last[0] >= 0.5:
             calm[k + 1] = True
         mid = [p for p in parts[1:-1] if p[1] - p[0] >= 0.75]
-        between[k] = [Run(-1, a.e, a.e, p[0], p[1], a.layout, [keep(p[2])]) for p in mid]
+        between[k] = [Run(-1, a.e, a.e, p[0], p[1], a.layout, [p[2]]) for p in mid]
     out: list[Run] = []
     for k, r in enumerate(runs):
         r.steady = calm[k]
