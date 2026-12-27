@@ -308,7 +308,7 @@ const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
 function done(j) { if (S.job === j) S.job = null; }
 
 async function finish(j, p, files) {
-  dev.learn(S.plan.total - S.plan.start, p.stats.seconds + (j.waited || 0) * 0);
+  if (!j.resume) dev.learn(S.plan.total - S.plan.start, p.stats.seconds - (j.idle || 0) / 1000);
   const l = { id: j.id, title: p.title || j.title, created: j.created, name: j.name, size: j.size, duration: Math.min(S.about.duration, j.limit || Infinity), pages: p.pages, notes: [j.cut !== undefined ? `The video file stops at ${clock(j.cut)}, although the lecture should go on until ${clock(S.about.duration)}. It's probably an unfinished download. These are the pages up to there.` : '', j.limit && S.about.duration > j.limit + 5 ? `These are the pages of the first ${long(j.limit)}.` : '', p.stats.warning ? 'People fill a large part of this video. Boardlift works best when slides fill the screen, so look through the pages with care.' : ''].filter(Boolean), app: V.app };
   const kept = await store.save(l, files);
   if (kept) store.protect();
@@ -324,24 +324,28 @@ async function finish(j, p, files) {
 }
 
 const ORDER = ['read', 'model', 'slides', 'clean', 'match', 'stitch', 'recover', 'erased', 'finish'];
-/** Share of the whole job, weighed by how long each part should take. */
-function percent(j) {
-  if (j.stage === 'get' || j.stage === 'start' || j.stage === 'download') return j.percent;
-  const p = S.plan;
-  // once the real speed of the model is known, the guess for that part is corrected
-  const w = (k) => (p[k] || 0) + 0.2, all = ORDER.reduce((s, k) => s + w(k), 0), i = ORDER.indexOf(j.stage);
-  const v = (ORDER.slice(0, i).reduce((s, k) => s + w(k), 0) + w(j.stage) * j.part) / all * 100;
-  j.percent = Math.max(j.percent, Math.min(99, v));
-  return j.percent;
+/** How far along, and how long still. Starts from the guess and corrects it with the speed seen so far. */
+function measure(j) {
+  const p = S.plan, i = ORDER.indexOf(j.stage), t = performance.now() - (j.idle || 0);
+  if (i < 0) return { v: j.percent, left: p.total };
+  if (j.at !== j.stage) {  // a new part has begun: remember how long the last one really took
+    if (j.at) { j.real = (j.real || 0) + (t - j.began) / 1000; j.guess = (j.guess || 0) + p[j.at]; }
+    j.at = j.stage; j.began = t; j.first ??= t;
+  }
+  const pace = j.guess > 5 ? Math.min(4, Math.max(0.3, j.real / j.guess)) : 1, spent = (t - j.began) / 1000;
+  const whole = j.part > 0.02 ? Math.max(spent / j.part, spent + 1) : Math.max(p[j.stage] * pace, spent * 1.3);
+  const left = whole - spent + ORDER.slice(i + 1).reduce((x, k) => x + p[k] * pace, 0) + 1, gone = (t - j.first) / 1000;
+  j.base ??= j.percent;
+  j.percent = Math.max(j.percent, Math.min(99, j.base + (100 - j.base) * gone / (gone + left)));
+  return { v: j.percent, left };
 }
 
 let ui = null;
 function draw(j) {
   if (!ui || ui.job !== j) return;
-  const v = percent(j), run = (performance.now() - j.since) / 1000, getting = j.stage === 'get';
+  const { v, left } = measure(j), getting = j.stage === 'get';
   ui.num.textContent = getting ? `${Math.round(j.part * 100)}%` : `${Math.floor(v)}%`;
   ui.now.textContent = j.paused ? 'Paused' : getting ? 'Downloading Boardlift\'s parts' : j.stage === 'start' ? 'Starting' : stageName(j.stage, j.opts.people);
-  const done_ = v - (j.from ??= v), left = done_ > 6 ? run / done_ * (100 - v) : S.plan.total * (1 - v / 100);
   ui.left.textContent = j.paused ? 'Nothing is lost. Carry on whenever you like.' : getting ? `${size(j.bytes?.[0] || 0)} of ${size(j.bytes?.[1] || 1)}, only this once` : `${cap(about(left))} left`;
   if (performance.now() - j.heard > 60000 && !j.paused) ui.left.textContent = 'This part takes longer. It\'s still working.';
   ui.fly.style.marginTop = `${Math.round(120 - 110 * v / 100)}px`;
@@ -359,7 +363,7 @@ const tile = (x) => h('li', h('img.shot', { src: x.url, alt: `A page from ${cloc
 
 function working() {
   const j = S.job;
-  const pause = h('button.btn', { type: 'button', onclick: () => { j.paused = !j.paused; j.engine?.pause(j.paused); pause.textContent = j.paused ? 'Carry on' : 'Pause'; j.heard = performance.now(); announce(j.paused ? 'Paused' : 'Carrying on'); draw(j); } }, j.paused ? 'Carry on' : 'Pause');
+  const pause = h('button.btn', { type: 'button', onclick: () => { j.paused = !j.paused; if (j.paused) j.stopped = performance.now(); else j.idle = (j.idle || 0) + performance.now() - j.stopped; j.engine?.pause(j.paused); pause.textContent = j.paused ? 'Carry on' : 'Pause'; j.heard = performance.now(); announce(j.paused ? 'Paused' : 'Carrying on'); draw(j); } }, j.paused ? 'Carry on' : 'Pause');
   ui = { job: j, num: h('h1', '0%'), now: h('p.now'), left: h('p'), count: h('h2', 'Pages land here'), fly: h('img.lift', { src: 'art/balloon.webp', width: 700, height: 1232, alt: '' }), list: h('ul.found', { tabindex: 0, 'aria-label': 'Pages found so far' }, j.found.map(tile), Array.from({ length: Math.max(0, 3 - j.found.length) }, () => h('li.blank', { 'aria-hidden': 'true' }))) };
   show(h('div.screen.sky.work', h('div.hill.green'), h('div.hill.red'),
     h('header.top.on-dark', { style: 'color:#fff' }, h('span.logo', 'Boardlift'), h('span', { style: 'font-weight:600;min-width:0' }, j.title)),
