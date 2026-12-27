@@ -8,6 +8,12 @@ export const PROBLEMS = {
     tip: 'Save or convert the video as MP4 and try again. The Windows app opens more kinds of files.',
     do: ['another', 'app'],
   },
+  'not-really': {
+    title: 'There\'s no video in this file',
+    say: 'Its name ends in .{x}, but what\'s inside isn\'t a video that can be read. The download may have gone wrong.',
+    tip: 'Check that it plays on this device. If it doesn\'t, download it again.',
+    do: ['another'],
+  },
   codec: {
     title: 'This browser can\'t play this video',
     say: 'The video is stored in a way ({x}) that this browser doesn\'t support. Nothing is wrong with your file.',

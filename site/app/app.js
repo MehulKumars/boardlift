@@ -147,6 +147,7 @@ async function openLink(url) {
   announce('Looking for the Boardlift app on this computer');
   const there = await appThere();
   btn.disabled = false; btn.textContent = 'Open link';
+  btn.focus();
   const hand = () => window.open(`${LOCAL}/?link=${encodeURIComponent(url)}`, '_blank', 'noopener');
   if (there) {
     const a = await ask({ title: 'Boardlift is running on this computer', body: h('p', 'It opens in a new tab with your link filled in. Start it there, and it downloads the lecture and makes the pages.'), buttons: [{ text: 'Send it to the app', value: 'go', main: true }, { text: 'Not now', value: '' }] });
@@ -265,7 +266,7 @@ async function work(j) {
       j.stage = 'start'; j.part = 0; j.bytes = null; j.since = performance.now(); draw(j);
       const en = j.engine = new Engine({
         file: S.file, set: { gpu, light: j.light, gentle: j.opts.gentle, limit: j.limit || 0 },
-        onnote: (m) => { j.heard = performance.now(); if (m.type === 'model') j.ms = m.ms; if (m.what === 'no-disk') j.noDisk = true; },
+        onnote: (m) => { j.heard = performance.now(); if (m.type === 'model') j.ms = m.ms; if (m.what === 'cut-short') j.cut = m.at; },
         onevent: (e, data) => {
           j.heard = performance.now();
           if (e.type === 'file') files.set(e.name, new Blob([data], { type: 'image/jpeg' }));
@@ -308,7 +309,7 @@ function done(j) { if (S.job === j) S.job = null; }
 
 async function finish(j, p, files) {
   dev.learn(S.plan.total - S.plan.start, p.stats.seconds + (j.waited || 0) * 0);
-  const l = { id: j.id, title: p.title || j.title, created: j.created, name: j.name, size: j.size, duration: Math.min(S.about.duration, j.limit || Infinity), pages: p.pages, warning: p.stats.warning || '', app: V.app };
+  const l = { id: j.id, title: p.title || j.title, created: j.created, name: j.name, size: j.size, duration: Math.min(S.about.duration, j.limit || Infinity), pages: p.pages, notes: [j.cut !== undefined ? `The video file stops at ${clock(j.cut)}, although the lecture should go on until ${clock(S.about.duration)}. It's probably an unfinished download. These are the pages up to there.` : '', j.limit && S.about.duration > j.limit + 5 ? `These are the pages of the first ${long(j.limit)}.` : '', p.stats.warning ? 'People fill a large part of this video. Boardlift works best when slides fill the screen, so look through the pages with care.' : ''].filter(Boolean), app: V.app };
   const kept = await store.save(l, files);
   if (kept) store.protect();
   write('job', null);

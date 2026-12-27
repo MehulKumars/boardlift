@@ -19,7 +19,7 @@ async function openVideo() {
   input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
   let ok = false;
   try { ok = await input.canRead(); } catch { /* handled below */ }
-  if (!ok) throw new Trouble('unknown-format', file.name.split('.').pop().toLowerCase());
+  if (!ok) { const x = file.name.split('.').pop().toLowerCase(); throw new Trouble(/^(mp4|m4v|mov|mkv|webm|m?ts)$/.test(x) ? 'not-really' : 'unknown-format', x); }
   try { track = await input.getPrimaryVideoTrack(); } catch (e) { throw new Trouble('damaged', String(e)); }
   if (!track) throw new Trouble('no-video');
   if (!track.codec) throw new Trouble('codec', String(track.internalCodecId || ''));
@@ -166,7 +166,13 @@ async function next(id) {
   while (times.length < many) {
     let x;
     try { x = await r.it.next(); } catch (e) { throw await reading(e); }
-    if (x.done) { end = true; break; }
+    if (x.done) {
+      end = true;
+      // the file says it's longer than what could be read: a download that stopped halfway
+      if (r.a.kind === 'sample' && about.duration - (r.last || 0) > Math.max(15, 3 * Math.max(r.a.step, about.gap))) postMessage({ type: 'note', what: 'cut-short', at: r.last || 0 });
+      break;
+    }
+    r.last = x.value.timestamp;
     try { await planar(x.value, r.a, out, times.length * size); times.push(x.value.timestamp); } finally { x.value.close(); }
   }
   return [{ times, end }, out.subarray(0, times.length * size)];
