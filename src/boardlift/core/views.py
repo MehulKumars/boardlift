@@ -10,6 +10,7 @@ import numpy as np
 from .job import Job
 from .media import Video, bgr, window
 from .presenter import Masker
+from .rgb import low, top
 from .segment import Layout, Run, Samples
 
 
@@ -24,6 +25,9 @@ class ViewStore:
         cv2.imwrite(str(self.d / f"{k:05d}.jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
         cv2.imwrite(str(self.d / f"{k:05d}.png"), seen.astype(np.uint8) * 255)
 
+    def has(self, k: int) -> bool:
+        return (self.d / f"{k:05d}.png").is_file()  # written last
+
     def load(self, k: int) -> tuple[np.ndarray, np.ndarray]:
         im = cv2.imread(str(self.d / f"{k:05d}.jpg"))
         m = cv2.imread(str(self.d / f"{k:05d}.png"), cv2.IMREAD_GRAYSCALE)
@@ -35,6 +39,8 @@ class ViewStore:
 def build(runs: list[Run], s: Samples, layouts: list[Layout], masker: Masker | None, store: ViewStore, job: Job) -> None:
     def one(r: Run) -> None:
         job.tick()
+        if store.has(r.id):  # finished before the work was interrupted
+            return
         lay = layouts[r.layout]
         ims = [s.load(i) for i in r.frames]
         H, W = ims[0].shape[:2]
@@ -62,10 +68,10 @@ def _vote(ims: list[np.ndarray], masks: list[np.ndarray], box: tuple[int, int, i
     part = np.stack([im[y0:y1, x0:x1] for im in ims])
     count = (~hide).sum(0)
     med, lo, hi = _stats(part, hide)
-    differ = (hi.astype(np.int16) - lo).max(2) > 45
+    differ = top(hi.astype(np.int16) - lo) > 45
     best = np.where((count >= 3)[..., None], med, np.where(((count == 2) & differ)[..., None], hi, med))
     new, nh = part[-1], hide[-1]
-    odd = ~nh & (count >= 3) & (np.abs(med.astype(np.int16) - new).max(2) > 40)
+    odd = ~nh & (count >= 3) & (top(np.abs(med.astype(np.int16) - new)) > 40)
     ghost = np.zeros_like(nh)
     if odd.any():  # only blobs that touch the presenter are suspicious; new writing elsewhere is welcome
         c = cv2.morphologyEx(odd.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
@@ -163,7 +169,7 @@ def _recover(video: Video, r: Run, lay: Layout, masker: Masker, store: ViewStore
         dst[idx] = src[0]
     med, lo, hi = (x.reshape(h, w, 3) for x in (med, lo, hi))
     # pixels that never settle down are leftovers of the presenter, not board
-    steady = (hi.astype(np.int16) - lo).max(2) < 90
+    steady = top(hi.astype(np.int16) - lo) < 90
     use = cv2.morphologyEx((got & steady).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)) > 0
     im[y0:y1, x0:x1][use] = med[use]
     seen[y0:y1, x0:x1][use] = True
@@ -182,7 +188,7 @@ def tidy(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
     g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
     if np.median(g[seen]) < 110:
         return seen
-    sat = im.max(2).astype(np.int16) - im.min(2)
+    sat = top(im).astype(np.int16) - low(im)
     k = max(5, W // 213) | 1
     core = cv2.morphologyEx(((g < 188) & (sat < 26) & seen).astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
     _n, lab, st, _ = cv2.connectedComponentsWithStats(core)
