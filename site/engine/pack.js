@@ -44,8 +44,9 @@ export class Pack {
       at = h[0];
       if (h[1] === n) this.holes.splice(i, 1); else { h[0] += n; h[1] -= n; }
     } else { at = this.end; this.end += n; }
-    const done = this.data.write(bytes, { at });
-    if (done < n) throw new DOMException('The disk is full', 'QuotaExceededError');
+    let done = 0;
+    try { done = this.data.write(bytes, { at }); } catch (e) { if (!/quota|space/i.test(`${e.name} ${e.message}`)) throw e; }
+    if (done < n) { const e = new Error('No space left on device'); e.full = true; throw e; }
     return [at, n];
   }
 
@@ -80,7 +81,8 @@ export function mount(FS, pack, where) {
         if (n.dirty || !n.away) {
           const b = n.contents ? n.contents.subarray(0, n.usedBytes) : new Uint8Array(0);
           if (n.away) pack.free(n.away);
-          n.away = pack.write(b);
+          // Python has to hear about a full disk as an ordinary error; anything else would bring it down
+          try { n.away = pack.write(b); } catch (e) { n.away = null; n.contents = new Uint8Array(0); throw e.full ? new FS.ErrnoError(51) : e; }
           n.dirty = false;
         }
         n.contents = new Uint8Array(0);

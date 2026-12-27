@@ -325,6 +325,15 @@ async function answer({ data: m }) {
   } else port.postMessage({ id: m.id, reply: r }, [r.buffer]);
 }
 
+/** A small picture of the lecture, from a little way in: many videos begin with black. */
+async function glimpse() {
+  const s = await oneAt(about.duration * 0.12);
+  if (!s) return null;
+  const c = new OffscreenCanvas(384, 216), g = c.getContext('2d'), k = Math.max(384 / about.width, 216 / about.height);
+  s.draw(g, (384 - about.width * k) / 2, (216 - about.height * k) / 2, about.width * k, about.height * k); s.close();
+  return c.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+}
+
 /** Decodes a few pictures to find out how fast this device is. */
 async function speed() {
   const t0 = performance.now();
@@ -344,7 +353,7 @@ onmessage = async ({ data: m }) => {
       file = m.file; about = null; limit = Infinity; set = { room: 1e7 };
       const d = await openVideo();
       const ms = await speed().catch(async (e) => { throw await reading(e); });
-      postMessage({ type: 'looked', about: { ...d, ms } });
+      postMessage({ type: 'looked', about: { ...d, ms, thumb: await glimpse().catch(() => null) } });
     } catch (e) { postMessage({ type: 'looked', error: e.code || 'crash', detail: e.detail || String(e?.stack || e) }); }
   } else if (m.type === 'start') {
     set = m.set; file = m.file || file; limit = m.set.limit || Infinity; port = m.port; about = null;

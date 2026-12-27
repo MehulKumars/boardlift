@@ -295,6 +295,8 @@ class Maker:
             pg.include, pg.reason = False, "Title card"
         elif secs < BRIEF and calm < BRIEF:
             pg.include, pg.reason = False, f"Only on screen for {max(1, round(secs))} s"
+        elif min(cut.w / self.size[0], cut.h / self.size[1]) < 0.09 * c.place(self.boards[q], 0)[0]:
+            pg.include, pg.reason = False, "Only a narrow strip"
         with self.lock:
             self.of[pid] = Draft(q, cut)
             old = next((i for i, x in enumerate(self.pages) if x.id == pid), None)

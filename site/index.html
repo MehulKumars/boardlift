@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boardlift: turn a lecture video into a PDF of the board</title>
+<meta name="description" content="Drop in a lecture video and get a clean PDF of everything that was on the board, with the teacher taken out. Free, and your video never leaves your device.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; worker-src 'self' blob:; connect-src 'self' blob: http://127.0.0.1:47123; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#2c62bd">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lift the board off any lecture">
+<meta property="og:description" content="Drop in a lecture video. Get a clean PDF of everything that was on the board, with the teacher taken out.">
+<meta property="og:image" content="https://mehulkumars.github.io/boardlift/art/share.jpg">
+<meta property="og:url" content="https://mehulkumars.github.io/boardlift/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://mehulkumars.github.io/boardlift/">
+<link rel="icon" href="art/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="art/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/libre-caslon-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the main part</a>
+<div id="home">
+<header class="hero on-dark" id="top">
+  <div class="hill green"></div><div class="hill pink"></div>
+  <img class="balloon lift" src="art/balloon.webp" width="700" height="1232" alt="" fetchpriority="high">
+  <div class="hill red"></div>
+  <div class="top"><a class="logo" href="#/">Boardlift</a>
+    <nav aria-label="On this page"><a class="hide-s" href="#how">How it works</a><a class="hide-s" href="#videos">Which videos</a><a href="#app">Windows app</a></nav></div>
+  <div class="wrap"><main class="in" id="main" tabindex="-1">
+    <h1>Lift the board off any lecture</h1>
+    <p class="lead">Drop in a lecture video. Get a clean PDF of everything that was on the board, with the teacher taken out.</p>
+    <div class="sheet"><div class="stack">
+      <div id="again"></div>
+      <div class="drop"><div><h2 style="font:400 1.65rem/1.2 var(--text)"><span class="hide-s">Drop your video here</span><span id="add-s" hidden>Add your video</span></h2><p class="soft small" id="stays">It stays on your device. Nothing is uploaded.</p></div>
+        <button class="go" type="button" id="choose" aria-describedby="stays">Choose a video</button></div>
+      <input type="file" id="file" accept="video/*,.mkv,.webm,.mov,.mp4,.m4v,.ts,.mts" hidden tabindex="-1">
+      <p class="wrong" id="file-wrong" role="alert" hidden></p>
+      <form class="link" id="link" novalidate>
+        <label for="yt" style="font-weight:650">Or paste a YouTube link</label>
+        <div class="row"><input class="field" id="yt" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://www.youtube.com/watch?v=" aria-describedby="yt-note yt-wrong"><button class="btn" type="submit" style="min-height:50px;white-space:nowrap">Open link</button></div>
+        <p class="wrong small" id="yt-wrong" role="alert" hidden></p>
+        <p class="soft small" id="yt-note">Links need the free Windows app. Only use videos you have permission to use.</p>
+      </form>
+    </div></div>
+    <noscript><div class="sheet"><p><b>Boardlift needs JavaScript.</b> It does all its work inside your browser. Please switch JavaScript on for this page, or use the <a href="https://github.com/MehulKumars/boardlift/releases/latest">Windows app</a>.</p></div></noscript>
+  </main></div>
+  <img class="balloon-s" src="art/balloon.webp" width="700" height="1232" alt="" loading="lazy">
+</header>
+
+<section class="mine damask" id="mine" aria-labelledby="mine-h" hidden><div class="tear"></div><div class="wrap"><h2 id="mine-h">Your lectures</h2><p class="soft small">Kept in this browser, on this device only.</p><ul class="shelf" id="shelf"></ul></div></section>
+
+<section class="part damask"><div class="tear"></div><div class="wrap two">
+  <div class="pair">
+    <figure><img class="shot" src="art/before.webp" width="1000" height="563" loading="lazy" alt="Video frame: a slide about the Earth's layers, partly hidden by the teacher in front of it"><figcaption class="it">The video, at 0:08</figcaption></figure>
+    <figure><div class="shot"><img src="art/page-earth.webp" width="1000" height="543" loading="lazy" alt="The finished page: the same slide with nobody in front of it"></div><figcaption class="it">The page Boardlift made</figcaption></figure>
+  </div>
+  <div class="stack" style="max-width:480px"><h2>The teacher steps aside. The writing stays.</h2>
+    <p>People move while they teach. Boardlift watches the whole lecture, finds the moments when each word was visible, and puts them together on one page.</p>
+    <p>Zoomed in, scrolled away, wiped off and written again: every board ends up as one page, in its final state. Notes that were erased get a page of their own.</p>
+    <p>If a word was never visible, the page says so. Nothing is made up.</p></div>
+</div></section>
+
+<section class="part damask-g on-dark" id="how"><div class="tear"></div><div class="wrap">
+  <h2>Three steps, one PDF</h2>
+  <ol class="three">
+    <li><img src="art/projector.webp" width="760" height="912" loading="lazy" alt=""><h3>1. Add the lecture</h3><p>Choose a video file. It opens straight from your device, so even a long one starts at once.</p></li>
+    <li><img src="art/lens.webp" width="500" height="750" loading="lazy" alt=""><h3>2. Look through the pages</h3><p>Pages appear while it works. The ones worth a second look are marked, with the video beside them.</p></li>
+    <li><img src="art/stack.webp" width="750" height="625" loading="lazy" alt=""><h3>3. Save the PDF</h3><p>With contents, bookmarks, and a time on every page. Print one, two or four to a sheet.</p></li>
+  </ol>
+</div></section>
+
+<section class="part damask" id="videos" style="padding-bottom:150px"><div class="tear"></div><div class="wrap">
+  <div class="two" style="align-items:start">
+  <div class="stack"><h2>Made for boards that fill the screen</h2>
+    <dl class="fits">
+      <div><dt>Slides, with or without a teacher in front</dt><dd>Very good</dd></div>
+      <div><dt>Digital whiteboards and pen tablets</dt><dd>Very good</dd></div>
+      <div><dt>Light writing on a dark digital board</dt><dd>Good</dd></div>
+      <div><dt>A camera filming a real blackboard</dt><dd class="no">Not yet</dd></div>
+      <div><dt>Someone talking, with no board</dt><dd class="no">No</dd></div>
+    </dl></div>
+  <div class="faq"><h2 class="sr">Questions people ask</h2>
+    <details><summary>Is my video uploaded anywhere?</summary><p>No. The work happens inside your browser, on your own device. There is no account, no tracking, and no server that sees your video.</p></details>
+    <details><summary>How long does it take?</summary><p>It depends on the lecture and on your device. You see an estimate before you start. A computer with a graphics card is much faster at taking the teacher out.</p></details>
+    <details><summary>Does it work on a phone?</summary><p>Yes, for shorter videos. Around 20 minutes is comfortable. Longer lectures need the memory of a computer.</p></details>
+    <details><summary>Does it work without internet?</summary><p>After the first time, yes. The first time it downloads its parts, about 40 to 90 MB, and keeps them.</p></details>
+    <details><summary>Can I trust the pages?</summary><p>Boardlift copies the board, mistakes included. Pages where something stayed covered are marked, so look at those before you rely on them.</p></details>
+    <details><summary>May I share the PDF?</summary><p>Lectures belong to the people who made them. Use the pages for your own study, and ask before you pass them on.</p></details>
+  </div></div>
+  <div class="two" aria-hidden="true"><span class="hide-s"></span><img class="teach" src="art/teacher.webp" width="820" height="888" loading="lazy" alt=""></div>
+</div></section>
+
+<section class="end" id="app"><div class="hill yellow"></div><div class="wrap">
+  <div class="row" style="justify-content:space-between;gap:28px"><div class="stack" style="max-width:640px;gap:14px"><h2 style="font-size:clamp(2.3rem,4.2vw,3.75rem)">Long lectures and YouTube links like the app better</h2><p>The Windows app is free, opens YouTube links, and uses your graphics card.</p></div>
+  <div class="stack" style="gap:8px"><a class="go" href="https://github.com/MehulKumars/boardlift/releases/latest">Download for Windows</a><span class="small">Windows 10 and 11, 237 MB</span></div></div>
+  <footer><span class="logo" style="margin-right:auto">Boardlift</span><a class="lnk" href="https://github.com/MehulKumars/boardlift">GitHub</a><a class="lnk" href="https://github.com/MehulKumars/boardlift/issues">Report a problem</a><span class="small">Free and open source</span></footer>
+</div></section>
+</div>
+<div id="screen"></div>
+<div id="live" class="sr" role="status" aria-live="polite"></div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
