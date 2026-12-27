@@ -17,22 +17,18 @@ for (const [name, ch] of Object.entries(cases)) {
   console.log('==', name, 'isolated', await pg.evaluate(() => crossOriginIsolated));
   hits.length = 0;
   const go = (what = 'boot') => pg.evaluate((what) => new Promise((ok) => { const w = new Worker('/engine/' + what + '.js', { type: 'module' }); w.onmessage = (e) => ok(typeof e.data === 'string' ? e.data : 'ok'); w.onerror = () => ok('ERR'); setTimeout(() => ok('silence'), 5000); }), what);
-  const step = async (n, f) => { if (f) await pg.evaluate(f); await pg.waitForTimeout(600); console.log(n.padEnd(34), await pg.evaluate(() => location.hash), await go(), await go('helper')); };
-  await step('start');
-  await step('hash #zz (no screen change)', () => { history.replaceState(null, '', '#zz'); });
-  await step('replaceState back', () => { history.replaceState(null, '', '/'); });
-  await step('pushState #yy', () => { history.pushState(null, '', '#yy'); });
-  await step('pushState back to /', () => { history.pushState(null, '', '/'); });
-  await step('location.hash = #xx', () => { location.hash = '#xx'; });
-  await step('replaceState / again', () => { history.replaceState(null, '', '/'); });
-  await pg.goto(pg.url().split('#')[0] + '#/'); await pg.reload(); await pg.waitForTimeout(3000);
-  await step('fresh load with #/');
-  await pg.goto('about:blank'); await pg.goto(`http://127.0.0.1:${s.address().port}/`); await pg.waitForTimeout(2500);
-  await step('fresh load without');
-  await pg.setInputFiles('#file', { name: 'a.mp4', mimeType: 'video/mp4', buffer: Buffer.from('hello') });
-  await pg.waitForSelector('.trouble h1', { timeout: 15000 }).catch(() => {});
-  console.log('page says:', await pg.textContent('.trouble h1').catch(() => '-'));
-  await step('after file a');
-  await step('after file a, back', () => { history.replaceState(null, '', '/'); });
+  const two = (list, wait = 0) => pg.evaluate(async ([list, wait]) => { const all = []; for (const what of list) { all.push(new Promise((ok) => { const w = new Worker('/engine/' + what + '.js', { type: 'module' }); w.onmessage = (e) => ok(typeof e.data === 'string' ? e.data : 'ok'); w.onerror = () => ok('ERR'); setTimeout(() => ok('silence'), 5000); })); if (wait) await new Promise((r) => setTimeout(r, wait)); } return (await Promise.all(all)).join(' , '); }, [list, wait]);
+  const fresh = async () => { await pg.goto('about:blank'); await pg.goto(`http://127.0.0.1:${s.address().port}/`); await pg.waitForTimeout(2000); };
+  for (const [l, w] of [[['helper', 'helper'], 0], [['helper', 'helper'], 5], [['helper', 'helper'], 30], [['boot', 'boot'], 0], [['boot', 'helper'], 0], [['helper', 'helper', 'helper', 'helper'], 0]]) { await fresh(); console.log('together', l.join('+'), w, ':', await two(l, w)); }
+  // the page's own way of opening one, without the rest of the page
+  for (const how of ['look once', 'look twice', 'look then look']) {
+    await fresh();
+    console.log(how, await pg.evaluate(async (how) => { const { look } = await import('/app/run.js'); const f = () => look(new File(['hello'], 'x.mp4')).then(() => 'fine', (e) => e.code); return how === 'look once' ? f() : how === 'look twice' ? (await Promise.all([f(), f()])).join() : [await f(), await f()].join(); }, how));
+  }
+  // while pictures are loading
+  await fresh();
+  console.log('with pictures', await pg.evaluate(async () => { for (const p of ['projector', 'sheet-pink']) { const i = new Image(); i.src = '/art/' + p + '.webp?' + Math.random(); document.body.append(i); } const w = new Worker('/engine/helper.js', { type: 'module' }); return new Promise((ok) => { w.onmessage = () => ok('ok'); w.onerror = () => ok('ERR'); }); }));
+  await fresh();
+  console.log('after a file input is used', await pg.evaluate(() => { document.body.innerHTML = '<input type=file id=q>'; }), await pg.setInputFiles('#q', { name: 'a.mp4', mimeType: 'video/mp4', buffer: Buffer.from('hello') }), await two(['helper']));
   await b.close(); s.close();
 }
