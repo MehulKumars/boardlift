@@ -9,4 +9,4 @@ body:
   - type: textarea
     attributes: { label: Log, description: "The end of boardlift.log in the Boardlift folder", render: text }
   - type: input
-    attributes: { label: Version and system, placeholder: "1.1.0, Windows 11" }
+    attributes: { label: Version and system, placeholder: "1.2.0, Windows 11" }
