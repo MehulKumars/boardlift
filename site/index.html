@@ -25,14 +25,14 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to the main part</a>
-<div id="home">
+<main id="home">
 <header class="hero on-dark" id="top">
   <div class="hill green"></div><div class="hill pink"></div>
   <img class="balloon lift" src="art/balloon.webp" width="700" height="1232" alt="" fetchpriority="high">
   <div class="hill red"></div>
   <div class="top"><a class="logo" href="#/">Boardlift</a>
     <nav aria-label="On this page"><a class="hide-s" href="#how">How it works</a><a class="hide-s" href="#videos">Which videos</a><a href="#app">Windows app</a></nav></div>
-  <div class="wrap"><main class="in" id="main" tabindex="-1">
+  <div class="wrap"><div class="in" id="main" tabindex="-1">
     <h1>Lift the board off any lecture</h1>
     <p class="lead">Drop in a lecture video. Get a clean PDF of everything that was on the board, with the teacher taken out.</p>
     <div class="sheet"><div class="stack">
@@ -49,7 +49,7 @@
       </form>
     </div></div>
     <noscript><div class="sheet"><p><b>Boardlift needs JavaScript.</b> It does all its work inside your browser. Please switch JavaScript on for this page, or use the <a href="https://github.com/MehulKumars/boardlift/releases/latest">Windows app</a>.</p></div></noscript>
-  </main></div>
+  </div></div>
   <img class="balloon-s" src="art/balloon.webp" width="700" height="1232" alt="" loading="lazy">
 </header>
 
@@ -101,7 +101,7 @@
   <div class="stack" style="gap:8px"><a class="go" href="https://github.com/MehulKumars/boardlift/releases/latest">Download for Windows</a><span class="small">Windows 10 and 11, 237 MB</span></div></div>
   <footer><span class="logo" style="margin-right:auto">Boardlift</span><a class="lnk" href="https://github.com/MehulKumars/boardlift">GitHub</a><a class="lnk" href="https://github.com/MehulKumars/boardlift/issues">Report a problem</a><span class="small">Free and open source</span></footer>
 </div></section>
-</div>
+</main>
 <div id="screen"></div>
 <div id="live" class="sr" role="status" aria-live="polite"></div>
 <div id="toast" role="status" hidden></div>

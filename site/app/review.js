@@ -22,7 +22,7 @@ export async function open(l) {
   const prev = h('button.btn.sq', { type: 'button', 'aria-label': 'Previous page', onclick: () => step(-1) }, icon(I.left)), next = h('button.btn.sq', { type: 'button', 'aria-label': 'Next page', onclick: () => step(1) }, icon(I.right));
   const place = h('div.page'), panel = h('div.stack'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'Which pages' }), strip = h('ul.film', { 'aria-label': 'Pages' });
   const el = h('div.look', h('header.on-dark', h('a.logo', { href: '#/' }, 'Boardlift'), name, saveBtn),
-    h('div.desk', h('main.stage#main', h('h1.sr', `Pages of ${l.title}`), l.warning ? h('p.note.small', 'People fill a large part of this video. Boardlift works best when slides fill the screen, so look through the pages with care.') : null, seg, h('div.view', prev, place, next)), h('aside.panel', { 'aria-label': 'This page' }, h('div.sheet', panel))),
+    h('div.desk', h('main.stage#main', h('h1.sr', `Pages of ${l.title}`), (l.notes || []).map((t) => h('p.note.small', t)), seg, h('div.view', prev, place, next)), h('aside.panel', { 'aria-label': 'This page' }, h('div.sheet', panel))),
     h('footer.strip', tabs, strip));
   show(el, l.title);
   document.addEventListener('keydown', keys);
