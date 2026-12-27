@@ -15,6 +15,8 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from .rgb import top
+
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 _lock = threading.Lock()  # the Windows engine returns nothing when two threads use it at once
 
@@ -92,18 +94,22 @@ def _read_tesseract(im: np.ndarray) -> list[Line]:
     for x, y, w, h in _bars(im):
         # Tesseract passes over light text on a coloured bar, which is how most slides write their heading
         pad = max(4, h // 5)
-        bar = cv2.copyMakeBorder(255 - im[y : y + h, x : x + w].max(2), pad, pad, pad, pad, cv2.BORDER_REPLICATE)
+        bar = cv2.copyMakeBorder(255 - top(im[y : y + h, x : x + w]), pad, pad, pad, pad, cv2.BORDER_REPLICATE)
         got = [[Word(q.text, q.x - pad + x, q.y - pad + y, q.w, q.h) for q in ln] for ln in _tesseract(cv2.normalize(bar, None, 0, 255, cv2.NORM_MINMAX), 7)]
         if got:
             lines = [ln for ln in lines if not all(x <= q.x + q.w / 2 <= x + w and y <= q.y + q.h / 2 <= y + h for q in ln)] + got
     return lines
 
 
+def _tsv(png: bytes, mode: int) -> str:
+    r = subprocess.run(["tesseract", "stdin", "stdout", "--psm", str(mode), "tsv"], input=png, capture_output=True, creationflags=NO_WINDOW, timeout=90)
+    return r.stdout.decode("utf-8", "replace")
+
+
 def _tesseract(im: np.ndarray, mode: int) -> list[Line]:
     _ok, b = cv2.imencode(".png", im)
-    r = subprocess.run(["tesseract", "stdin", "stdout", "--psm", str(mode), "tsv"], input=b.tobytes(), capture_output=True, creationflags=NO_WINDOW, timeout=90)
     lines: dict[tuple, Line] = {}
-    for row in csv.DictReader(io.StringIO(r.stdout.decode("utf-8", "replace")), delimiter="\t", quoting=csv.QUOTE_NONE):
+    for row in csv.DictReader(io.StringIO(_tsv(b.tobytes(), mode)), delimiter="\t", quoting=csv.QUOTE_NONE):
         t = (row.get("text") or "").strip()
         if t and float(row.get("conf") or 0) > 40:
             lines.setdefault((row["block_num"], row["par_num"], row["line_num"]), []).append(Word(t, float(row["left"]), float(row["top"]), float(row["width"]), float(row["height"])))
