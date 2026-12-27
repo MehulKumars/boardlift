@@ -54,14 +54,33 @@ try {
     else throw new Error(t);
   } else {
     const people = page.locator('.sw input').first();
-    if (await people.isChecked()) await people.uncheck();
+    // taking the teacher out is slow without a graphics card, so one browser does it for all
+    const out = name === 'chromium';
+    if (await people.isChecked() !== out) await people.setChecked(out);
     await page.click('#screen .go');
-    await page.waitForFunction(() => location.hash.startsWith('#/lecture/') || document.querySelector('.trouble'), null, { timeout: 420000 });
+    await page.waitForFunction(() => location.hash.startsWith('#/lecture/') || document.querySelector('.trouble'), null, { timeout: 900000 });
     if (await page.$('.trouble')) throw new Error(await page.textContent('.trouble'));
     await page.waitForSelector('.film button');
     const n = await page.locator('.film button').count();
     check(n >= 2 && n <= 9, `pages were made (${n})`);
     check((await page.locator('.film').textContent()).length > 10, 'pages have names');
+    if (out) {
+      // the drawn teacher wears dark blue; hardly anything else in the lecture does
+      const blue = await page.evaluate(async () => {
+        let most = 0;
+        for (const i of document.querySelectorAll('.film img')) {
+          await i.decode();
+          const c = new OffscreenCanvas(i.naturalWidth, i.naturalHeight), g = c.getContext('2d');
+          g.drawImage(i, 0, 0);
+          const d = g.getImageData(0, 0, c.width, c.height).data;
+          let n = 0;
+          for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - 54) < 14 && Math.abs(d[k + 1] - 69) < 14 && Math.abs(d[k + 2] - 98) < 16) n++;
+          most = Math.max(most, n * 4 / d.length);
+        }
+        return most;
+      });
+      check(blue < 0.01, `the teacher is gone (${(blue * 100).toFixed(2)}% left)`);
+    }
     await page.click('[data-k=compare]');
     await page.waitForSelector('.cmp img');
     await page.click('#screen header .go');

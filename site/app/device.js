@@ -45,12 +45,12 @@ export async function plan(v, o) {
     start: 4 * s,
     read: (v.duration / step) * ((v.ms * (0.4 + size)) / 1000 + 0.012 * s) + (fast ? 0 : v.duration * 0.02 * s),
     model: o.people ? 2 + one * 2 : 0,
-    slides: views * (0.25 + (o.people ? one * 0.3 : 0)) * (0.4 + 0.6 * size),
-    clean: views * (0.32 * s * size + (o.people ? shots * one : 0)),
+    slides: views * (0.25 + (o.people ? one * 0.3 : 0)) * (0.4 + 0.6 * size) + (o.people ? one * 12 : 0),
+    clean: views * (0.32 * s * size + (o.people ? shots * one * 1.8 : 0)),
     match: views * (0.33 + 7 * 0.055) * s,
     stitch: boards * 3.4 * s * size,
     recover: o.people && one < 0.25 ? boards * 0.5 * (60 * 4 * (one + 0.02 * s)) * 0.4 : 0,
-    erased: o.erased ? boards * 0.6 * s * size + 1 : 0,
+    erased: o.erased ? boards * (0.6 * s * size + (o.people ? one * 2 : 0)) + 1 : 0,
     finish: boards * (1.1 + 0.5) * s,
   };
   const known = read('pace', 1);

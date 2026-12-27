@@ -116,8 +116,9 @@ def run(p: Project, store: Store, job: Job) -> Project:
     if masker:
         some = [f for x in shots for f in x]
         zoned = max(zoned, presenter.crowd(some[:: max(1, len(some) // 7)], masker))
-    for x, f in zip(layouts, shots, strict=True):  # the room behind a webcam picture and the like
-        if x.zone.any() and x.overlay is None:
+    # the room behind a webcam picture and the like. Someone who is to stay in the picture isn't hiding anything
+    for x, f in zip(layouts, shots, strict=True):
+        if o.presenter and x.zone.any() and x.overlay is None:
             box = x.box((H, W))
             people = np.logical_or.reduce([masker(im, box) for im in f]) if masker and box and f else None
             x.overlay = presenter.static_overlay(f, x.zone, (H, W), people)
@@ -137,7 +138,7 @@ def run(p: Project, store: Store, job: Job) -> Project:
         boards, over = pickle.loads(done.read_bytes())
     else:
         boards, edges, feats = register.align(runs, vs, (W, H), job)
-        over = register.hidden_boxes(edges, feats, runs, {i: x.zone for i, x in enumerate(layouts)}, (W, H))
+        over = register.hidden_boxes(edges, feats, runs, {i: x.zone if o.presenter else np.zeros_like(x.zone) for i, x in enumerate(layouts)}, (W, H))
         del edges, feats
         if again:
             done.write_bytes(pickle.dumps((boards, over)))
