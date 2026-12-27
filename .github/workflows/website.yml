@@ -76,6 +76,8 @@ jobs:
       contents: read
       pages: write
       id-token: write
+    outputs:
+      url: ${{ steps.deploy.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -95,3 +97,32 @@ jobs:
       - if: steps.on.outputs.yes
         id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+  # the same visit once more, to the real address
+  live:
+    needs: publish
+    if: needs.publish.outputs.url
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: site/package-lock.json }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13", cache: pip }
+      - run: npm ci --prefix site
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        working-directory: site
+      - name: Draw a short lecture
+        run: |
+          sudo apt-get install -y ffmpeg
+          pip install -e .[dev]
+          python demo/make_demo.py lecture.mp4 --fps 8 --scale 0.5 --length 100
+          ffmpeg -v error -i lecture.mp4 -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -b:v 1500k -g 24 -an lecture.webm
+      - run: node tests/site.mjs ${{ matrix.browser }}
+        working-directory: site
+        env: { VIDEO: "${{ github.workspace }}/lecture.webm", SITE: "${{ needs.publish.outputs.url }}" }
