@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
+import pickle
 import shutil
 import threading
 import time
@@ -34,8 +36,10 @@ def run(p: Project, store: Store, job: Job) -> Project:
     """Runs everything. Raises UserError, Cancelled or an ordinary exception; the caller records the outcome."""
     root = store.dir(p.id)
     work = root / "work"
-    shutil.rmtree(work, ignore_errors=True)
-    work.mkdir(parents=True)
+    again = bool(os.environ.get("BOARDLIFT_RESUME"))  # carry on with finished views and matches of an interrupted run
+    if not again:
+        shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True, exist_ok=True)
     t0 = time.monotonic()
     times: dict[str, float] = {}
     mark = [t0, ""]
@@ -121,21 +125,27 @@ def run(p: Project, store: Store, job: Job) -> Project:
 
     # ---- clean views
     stage("clean")
+    if again:
+        _check_same(work, repr((v.size, [(r.t0, r.t1, r.frames, r.layout) for r in runs], bool(masker))))
     vs = views.ViewStore(work / "views")
     views.build(runs, s, layouts, masker, vs, job)
 
     # ---- same board?
     stage("match")
-    boards, edges, feats = register.align(runs, vs, (W, H), job)
-    over = register.hidden_boxes(edges, feats, runs, {i: x.zone for i, x in enumerate(layouts)}, (W, H))
+    done = work / "match.pkl"
+    if again and done.is_file():
+        boards, over = pickle.loads(done.read_bytes())
+    else:
+        boards, edges, feats = register.align(runs, vs, (W, H), job)
+        over = register.hidden_boxes(edges, feats, runs, {i: x.zone for i, x in enumerate(layouts)}, (W, H))
+        del edges, feats
+        if again:
+            done.write_bytes(pickle.dumps((boards, over)))
     for i, m in over.items():
         layouts[i].overlay = m if layouts[i].overlay is None else layouts[i].overlay | m
     overlays = {i: x.overlay for i, x in enumerate(layouts) if x.overlay is not None}
-    del edges, feats
 
     if os.environ.get("BOARDLIFT_KEEP"):  # for working on the later stages without doing the early ones again
-        import pickle
-
         (work / "state.pkl").write_bytes(pickle.dumps((p, s, runs, layouts, boards, over, v)))
 
     # ---- boards and pages
@@ -189,6 +199,15 @@ def run(p: Project, store: Store, job: Job) -> Project:
         shutil.rmtree(work, ignore_errors=True)
     store.save(p)
     return p
+
+
+def _check_same(work: Path, facts: str) -> None:
+    """Earlier results only fit if this run cut the video in the same places."""
+    key, f = hashlib.sha256(facts.encode()).hexdigest(), work / "same.txt"
+    if not f.is_file() or f.read_text() != key:
+        shutil.rmtree(work / "views", ignore_errors=True)
+        (work / "match.pkl").unlink(missing_ok=True)
+        f.write_text(key)
 
 
 def clean_up(root: Path) -> None:

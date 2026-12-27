@@ -81,7 +81,8 @@ def ingest(video: Video, step: float, out: Path, job: Job) -> Samples:
     w, h = video.size
     sw, sh = SMALL_W, max(2, round(SMALL_W * h / w))
     ts: list[float] = []
-    small: list[np.ndarray] = []
+    # one block that grows, because stacking a list at the end would need twice the memory
+    small = np.empty((int(video.duration / step * 1.3) + 16, sh, sw), np.uint8)
     last: np.ndarray | None = None
     with ThreadPoolExecutor(max(2, job.workers // 2)) as pool:
         waiting = []
@@ -89,7 +90,9 @@ def ingest(video: Video, step: float, out: Path, job: Job) -> Samples:
             i = len(ts)
             g = cv2.resize(yuv[:h], (sw, sh), interpolation=cv2.INTER_AREA)
             ts.append(t)
-            small.append(g)
+            if i == len(small):
+                small = np.concatenate([small, np.empty((len(small) // 2 + 16, sh, sw), np.uint8)])
+            small[i] = g
             # an unchanged picture needs no second copy on disk
             if last is None or (cv2.absdiff(g, last) > 14).mean() > 0.0004:
                 waiting.append(pool.submit(_save, out / f"{i:06d}.jpg", yuv.copy()))
@@ -99,7 +102,7 @@ def ingest(video: Video, step: float, out: Path, job: Job) -> Samples:
             job.progress(t, video.duration, f"{clock(t)} of {clock(video.duration)}")
         for f in waiting:
             f.result()
-    return Samples(np.array(ts), np.stack(small), out)
+    return Samples(np.array(ts), small[: len(ts)], out)
 
 
 def _save(p: Path, yuv: np.ndarray) -> None:

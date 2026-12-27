@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -170,6 +170,17 @@ def _explain(msg: str) -> str:
 
 
 # ---------------------------------------------------------------------------------------------- reading frames
+def greys(video: Video, times: Iterable[float], w: int, h: int) -> list[np.ndarray]:
+    """Small grey pictures of the whole frame, for looking at the layout. Moments that can't be read are left out."""
+
+    def look(t: float) -> np.ndarray | None:
+        r = subprocess.run([ffmpeg(), "-v", "error", "-ss", f"{t:.2f}", "-i", video.path, "-frames:v", "1", "-vf", f"scale={w}:{h}:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", "-"], capture_output=True, creationflags=NO_WINDOW)
+        return np.frombuffer(r.stdout, np.uint8).reshape(h, w) if len(r.stdout) == w * h else None
+
+    with ThreadPoolExecutor(6) as ex:
+        return [f for f in ex.map(look, times) if f is not None]
+
+
 def find_bars(video: Video) -> None:
     """Sets `crop` if the picture sits between black bars, like a 4:3 recording in a wide video or the other way round."""
     if video.duration <= 0:
@@ -177,12 +188,7 @@ def find_bars(video: Video) -> None:
     W, H = video.width, video.height
     w, h = 320, max(2, round(320 * H / W))
 
-    def look(t: float) -> np.ndarray | None:
-        r = subprocess.run([ffmpeg(), "-v", "error", "-ss", f"{t:.2f}", "-i", video.path, "-frames:v", "1", "-vf", f"scale={w}:{h}:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", "-"], capture_output=True, creationflags=NO_WINDOW)
-        return np.frombuffer(r.stdout, np.uint8).reshape(h, w) if len(r.stdout) == w * h else None
-
-    with ThreadPoolExecutor(6) as ex:
-        got = [f for f in ex.map(look, np.linspace(0.03, 0.97, 24) * video.duration) if f is not None]
+    got = greys(video, np.linspace(0.03, 0.97, 24) * video.duration, w, h)
     if len(got) < 6:
         return
     top = np.max(got, 0)

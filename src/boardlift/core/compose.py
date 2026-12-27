@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from .register import Board
+from .rgb import top
 from .segment import Run
 from .views import ViewStore, tidy
 
@@ -111,7 +112,7 @@ def compose(b: Board, runs: list[Run], store: ViewStore, size: tuple[int, int], 
             q = max(1.0, z / dens.min())
             lo = (max(2, int(w / q)), max(2, int(h / q)))
             a, c = (cv2.GaussianBlur(cv2.resize(p, lo, interpolation=cv2.INTER_AREA), (0, 0), 1.1) for p in (I, F[Y : Y + h, X : X + w]))
-            bad = cv2.morphologyEx((cv2.absdiff(a, c).max(2) > 60).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+            bad = cv2.morphologyEx((top(cv2.absdiff(a, c)) > 60).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
             bad = cv2.dilate(bad, np.ones((int(14 * z / q) | 1,) * 2, np.uint8))
             u = up & (cv2.resize(bad, (w, h), interpolation=cv2.INTER_NEAREST) == 0)
             O[Y : Y + h, X : X + w][u] = I[u]
@@ -131,7 +132,7 @@ def compose(b: Board, runs: list[Run], store: ViewStore, size: tuple[int, int], 
         g, c = fill[Y : Y + h, X : X + w], cnt[Y : Y + h, X : X + w]
         first = u & (c == 0)
         g[first] = I[first]
-        again = u & (c > 0) & (cv2.absdiff(g, I).max(2) > 45) & (I.astype(np.int32).sum(2) > g.astype(np.int32).sum(2))
+        again = u & (c > 0) & (top(cv2.absdiff(g, I)) > 45) & (I.astype(np.int32).sum(2) > g.astype(np.int32).sum(2))
         g[again] = I[again]
         c[u] += 1
     if fill is not None:
