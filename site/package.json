@@ -1,0 +1,21 @@
+{
+  "name": "boardlift-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "near": "asc engine/near.ts -O3 --enable simd --runtime stub --noAssert --importMemory -o engine/near.wasm",
+    "test": "node tests/site.mjs"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "mediabunny": "1.66.8",
+    "onnxruntime-web": "1.31.1",
+    "pyodide": "314.0.8",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
+  },
+  "devDependencies": {
+    "assemblyscript": "0.28.21",
+    "playwright": "1.66.1"
+  }
+}
