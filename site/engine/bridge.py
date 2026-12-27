@@ -192,11 +192,26 @@ ocr._tsv = lambda png, mode: get("text", {"mode": mode}, np.frombuffer(png, np.u
 
 def nearest(a, b):
     r = np.zeros((len(a), 3), np.int32)
-    near(np.ascontiguousarray(a), np.ascontiguousarray(b), r)
+    near.best(np.ascontiguousarray(a), np.ascontiguousarray(b), r)
     return r[:, 0], r[:, 1] / register.FINE**2, r[:, 2] / register.FINE**2
 
 
 register.nearest = nearest
+
+
+class Index:
+    def __init__(self, pick):
+        self.pick, self.n = pick, len(pick)
+        start = np.concatenate([[0], np.cumsum([len(p) for p in pick])]).astype(np.int32)
+        self.look = near.index(np.concatenate(pick), start, int(register.ALIKE * register.FINE**2))
+
+    def votes(self, i):
+        out = np.zeros(self.n, np.int32)
+        self.look(i, out)
+        return out
+
+
+register.Index = Index
 
 
 class WebJob(Job):
