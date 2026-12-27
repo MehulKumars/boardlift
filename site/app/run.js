@@ -2,7 +2,10 @@
 import V from './version.js';
 
 const url = (p) => new URL('../' + p, import.meta.url).href;
-const worker = (p) => new Worker(url(p), { type: 'module' });
+// Each worker gets an address of its own. When two copies open at the same moment, Safari shares one download between
+// them, the second one then goes around sw.js, and the browser refuses to load its parts.
+let count = 0;
+const worker = (p) => new Worker(`${url(p)}?${++count}`, { type: 'module' });
 
 export const canShare = () => self.crossOriginIsolated === true && typeof SharedArrayBuffer !== 'undefined';
 export const canSwitch = () => typeof WebAssembly === 'object' && 'Suspending' in WebAssembly;
