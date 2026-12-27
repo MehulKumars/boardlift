@@ -1,6 +1,6 @@
 # How Boardlift works
 
-A lecture video shows the same board thousands of times: half written, zoomed in, scrolled, with someone's head in the way. Boardlift collects all of those views and puts the one complete board back together. The steps below are the stages you see in the app.
+A lecture video shows the same board thousands of times: half written, zoomed in, scrolled, with someone's head in the way. Boardlift collects all of those views and puts the one complete board back together. The steps below are the stages you see in the app and on the website.
 
 ## 1. Read the video
 
@@ -42,6 +42,8 @@ Pages that are completely contained in another page are set aside, and so are ti
 
 ## Code map
 
+What calls what is drawn in [Architecture](architecture.md).
+
 | File | Job |
 |---|---|
 | `core/media.py` | ffmpeg and yt-dlp |
@@ -54,6 +56,8 @@ Pages that are completely contained in another page are set aside, and so are ti
 | `core/erased.py` | erased notes |
 | `core/ocr.py`, `core/pdf.py` | text recognition, PDF |
 | `core/pipeline.py` | the order of all of this |
+| `core/model.py`, `core/job.py`, `core/rgb.py` | projects and pages, progress and pausing, fast pixel helpers |
 | `server/`, `web/` | local app: Starlette, plain JavaScript, no build step |
+| `site/` | the website |
 
 To work on the later stages without repeating the early ones, set `BOARDLIFT_KEEP=1`. The working files then stay in the project's `work` folder.

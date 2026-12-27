@@ -12,6 +12,8 @@ The same Boardlift, running inside a web browser. Nothing is uploaded: the video
 | `sw.js` | Keeps the big parts so they download once, makes the site work offline, and allows shared memory |
 | `build.py` | Puts everything into `dist/` |
 
+[Architecture](../docs/architecture.md#the-website) has diagrams of all this.
+
 The two workers in `engine/` talk through shared memory. The video is read a few seconds at a time, and pictures go to disk, so a long lecture doesn't fill the memory. When a tab is closed halfway, the finished steps are kept and the work carries on from there.
 
 A website can't open YouTube videos. A pasted link is passed to the Windows app if it is running on the same computer (`/api/hello` in `server/app.py`).

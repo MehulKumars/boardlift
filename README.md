@@ -4,8 +4,11 @@
 <p align="center">
 <a href="https://github.com/MehulKumars/boardlift/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/MehulKumars/boardlift?label=download&color=ffd84d"></a>
 <a href="https://github.com/MehulKumars/boardlift/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/MehulKumars/boardlift/actions/workflows/tests.yml/badge.svg"></a>
+<a href="https://github.com/MehulKumars/boardlift/actions/workflows/website.yml"><img alt="Website" src="https://github.com/MehulKumars/boardlift/actions/workflows/website.yml/badge.svg"></a>
 <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-5b6475"></a>
 </p>
+
+<p align="center"><b><a href="https://mehulkumars.github.io/boardlift/">Open the website</a></b> · <a href="https://github.com/MehulKumars/boardlift/releases/latest">Windows app</a> · <a href="docs/how-it-works.md">How it works</a> · <a href="docs/architecture.md">Architecture</a></p>
 
 [![Watch the 30-second film](docs/media/film.png)](docs/media/boardlift.mp4)
 
@@ -41,6 +44,26 @@ boardlift
 On macOS and Linux, install [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) if you want searchable PDFs. The code is tested there automatically, but the app has mostly been used on Windows.
 
 The first lecture with a presenter downloads a 176 MB model once.
+
+### Website or app?
+
+| | Website | App |
+|---|---|---|
+| Install | Nothing | Unpack and start |
+| Works on | Computers, tablets and phones with a current browser | Windows, and macOS or Linux with Python |
+| Video files | Yes | Yes |
+| YouTube and other links | Passes them on to the app if it is running | Yes |
+| Speed | Slower, above all when taking the teacher out | Fast, uses the graphics card |
+| Very long lectures | On a computer. On a phone, 20 minutes at a time | Yes |
+| Without internet | After the first visit | Yes, except for links and the first download of the presenter model |
+
+![The website: a balloon lifts a blackboard over hills of torn paper, next to the field for the video](docs/media/site-home.webp)
+
+| Working | On a phone |
+|---|---|
+| ![Pages appear on a sheet of paper while the website works](docs/media/site-working.webp) | <img src="docs/media/site-home-phone.webp" width="220" alt="The website on a phone"> |
+| **Looking through the pages** | **Saving the PDF** |
+| ![A finished page, with a note that something stayed covered](docs/media/site-review.webp) | ![Paper, pages on each sheet, and what to include](docs/media/site-save.webp) |
 
 ## Which videos work
 
@@ -113,9 +136,35 @@ In the Windows download, the command is `boardlift-cli.exe`. Lectures are stored
 
 ## Privacy and copyright
 
-Videos are processed on your PC. Boardlift goes online only to fetch the video you asked for and the presenter model. The local server answers to this PC alone.
+Videos are processed on your own device, on the website too. The app goes online only to fetch the video you asked for and the presenter model, and its local server answers to this PC alone. The website downloads its own parts and nothing else.
 
 Lectures belong to the people who made them. Use the PDFs for your own study, don't share or sell them without permission, and follow the terms of the site you download from. Many teachers offer their slides themselves: ask first.
+
+## How it is built
+
+One Python pipeline does the work. The app runs it directly. The website runs the same code inside the browser, as WebAssembly.
+
+```mermaid
+flowchart LR
+    V(["Lecture"]) --> A["Read the video"] --> B["Find the views"] --> C["Take the<br/>teacher out"] --> D["Match views of<br/>the same board"] --> E["Paint each board<br/>once"] --> F["Find erased<br/>notes"] --> P(["PDF"])
+```
+
+```mermaid
+flowchart TB
+    APP["Desktop app<br/>window + local server"] --> CORE["src/boardlift/core<br/>Python, OpenCV, NumPy"]
+    SITE["Website<br/>two workers in the browser"] --> CORE
+    SITE -. "YouTube links" .-> APP
+    APP --- N["ffmpeg · yt-dlp · ONNX Runtime"]
+    SITE --- W["Pyodide · WebCodecs · WebGPU"]
+```
+
+| Read this | To find out |
+|---|---|
+| [How it works](docs/how-it-works.md) | What each stage does to the video |
+| [Architecture](docs/architecture.md) | What calls what, with diagrams, and where data is kept |
+| [The website](site/README.md) | How to build and test it |
+| [Contributing](CONTRIBUTING.md) | How to set up and what to check |
+| [Third-party parts](THIRD_PARTY.md) | Whose work is in here, and the licences |
 
 ## For developers
 
@@ -127,6 +176,6 @@ pytest -m "not slow"                                # seconds
 pytest                                              # draws a lecture and converts it, a few minutes
 ```
 
-[How it works](docs/how-it-works.md) explains every stage and where its code lives. The lecture in the pictures is drawn by [`demo/make_demo.py`](demo/make_demo.py), so nobody's real lecture is in this repo. `tools/screenshots.py` takes the pictures above from the real app, and `tools/film` draws the film from it, music included.
+The lecture in the pictures is drawn by [`demo/make_demo.py`](demo/make_demo.py), so nobody's real lecture is in this repo. `tools/screenshots.py` takes the pictures of the app, and `tools/film` draws the film from it, music included.
 
-MIT licence. Parts by others are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+MIT licence.
