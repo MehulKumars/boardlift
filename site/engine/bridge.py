@@ -55,6 +55,8 @@ SEEN: dict = {}  # words already read, so saving the PDF doesn't read every page
 
 
 def get(op: str, args: dict | None = None, data=None) -> tuple[dict, bytes]:
+    if data is not None:  # JavaScript copies plain memory, so the values have to lie there in reading order
+        data = np.ascontiguousarray(data)
     head, body = ask(op, json.dumps(args or {}), data)
     d = json.loads(head)
     if d.get("error"):
