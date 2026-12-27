@@ -84,14 +84,19 @@ def _convert(a: argparse.Namespace) -> int:
 def _app(port: int, browser: bool) -> int:
     import uvicorn
 
-    from .server.app import create_app
+    from .server.app import PORT, create_app
 
     view = None
     if not browser:
         with contextlib.suppress(Exception):
             import webview as view  # type: ignore[no-redef]
     with socket.socket() as s:
-        s.bind(("127.0.0.1", port))
+        try:
+            s.bind(("127.0.0.1", port or PORT))
+        except OSError:
+            if port:
+                raise
+            s.bind(("127.0.0.1", 0))  # another Boardlift is open already
         port = s.getsockname()[1]
     if view:
         os.environ["BOARDLIFT_WINDOW"] = "1"
