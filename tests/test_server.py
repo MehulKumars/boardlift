@@ -39,6 +39,16 @@ def test_other_sites_are_locked_out(app):
     assert app.get("/api/projects", headers={"host": "127.0.0.1:5000"}).status_code == 200
 
 
+def test_only_the_website_may_ask_if_the_app_runs(app):
+    ours = app.get("/api/hello", headers={"origin": "https://mehulkumars.github.io"})
+    assert ours.json()["app"] == "boardlift" and ours.headers["access-control-allow-origin"] == "https://mehulkumars.github.io"
+    assert "access-control-allow-origin" not in app.get("/api/hello", headers={"origin": "https://example.com"}).headers
+    # and it may read or start nothing else
+    for path in ("/api/info", "/api/projects", "/api/projects/demo"):
+        assert "access-control-allow-origin" not in app.get(path, headers={"origin": "https://mehulkumars.github.io"}).headers
+    assert app.post("/api/projects", json={"source": "https://youtu.be/x"}, headers={"origin": "https://mehulkumars.github.io"}).status_code == 403
+
+
 def test_edit_and_order(app):
     r = app.patch("/api/projects/demo", json={"pages": {"p0002": {"title": " New ", "include": False, "crop": [0.1, 0.1, 0.9, 2]}}, "order": ["p0003", "p0001", "p0002"]}).json()
     assert [x["id"] for x in r["list"]] == ["p0003", "p0001", "p0002"]

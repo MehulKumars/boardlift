@@ -31,6 +31,8 @@ from .queue import Runner
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 MAX_JSON = 2_000_000
+PORT = 47123  # always tried first, so that Boardlift's website can find the app
+WEBSITE = "https://mehulkumars.github.io"
 
 
 class LocalOnly(BaseHTTPMiddleware):
@@ -87,6 +89,14 @@ def create_app(store: Store | None = None) -> Starlette:
         return d
 
     # ---- routes
+    async def hello(request: Request) -> JSONResponse:
+        """The only thing our website may read: that the app is running. It then opens the app with a link filled in,
+        and nothing happens until someone presses the button there."""
+        r = JSONResponse({"app": "boardlift", "version": __version__}, headers={"Cache-Control": "no-store", "Vary": "Origin"})
+        if request.headers.get("origin") == WEBSITE:
+            r.headers["Access-Control-Allow-Origin"] = WEBSITE
+        return r
+
     async def info(_: Request) -> JSONResponse:
         try:
             ff = bool(media.ffmpeg())
@@ -287,6 +297,7 @@ def create_app(store: Store | None = None) -> Starlette:
     app = Starlette(
         routes=[
             Route("/", home),
+            Route("/api/hello", hello),
             Route("/api/info", info),
             Route("/api/events", events),
             Route("/api/projects", index),
