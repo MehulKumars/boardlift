@@ -170,5 +170,5 @@ export const stageName = (s, people) => (s === 'clean' && people ? 'Taking the t
 export function describe(code, detail = '') {
   const p = PROBLEMS[code] || PROBLEMS.crash;
   const x = String(detail || '').split('\n')[0].slice(0, 60) || 'unknown';
-  return { ...p, say: p.say.replace('({x})', detail ? `(${x})` : '').replace('{x}', x).replace(/\s+([.,])/g, '$1') };
+  return { ...p, say: p.say.replace('({x})', detail ? `(${x})` : '').replace('{x}', x).replace(/\s+([.,])(?=\s|$)/g, '$1') };
 }
