@@ -18,4 +18,14 @@ Boardlift's own code is MIT licensed. It uses these parts, which keep their own 
 | Schibsted Grotesk, Figtree, Noto Sans Devanagari, Kalam | Interface, PDF and demo lettering | SIL Open Font License 1.1 |
 | [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm | The piano in the film's music. Not part of the app | CC BY 3.0 |
 
+The website runs the same code in the browser, with these parts besides:
+
+| Part | Used for | Licence |
+|---|---|---|
+| [Pyodide](https://pyodide.org) | Python in the browser | MPL-2.0 |
+| [Mediabunny](https://mediabunny.dev) | Reading video files | MPL-2.0 |
+| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) | Finding the presenter | MIT |
+| [Tesseract.js](https://github.com/naptha/tesseract.js) | Reading text | Apache-2.0 |
+| Libre Caslon | Headings | SIL Open Font License 1.1 |
+
 FFmpeg runs as a separate program. Its source code is at https://ffmpeg.org/download.html.
