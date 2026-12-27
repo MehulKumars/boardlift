@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from .rgb import low, top
+
 
 @dataclass
 class Cut:
@@ -40,14 +42,17 @@ def strokes(im: np.ndarray, seen: np.ndarray | None = None) -> np.ndarray:
 
 def paper_color(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
     """The colour most of the board has."""
-    s = im[seen]
+    # every so many pixels is plenty; an odd step doesn't keep hitting the same columns
+    n = max(1, np.count_nonzero(seen) // 200_000) | 1
+    s = im.reshape(-1, 3)[::n][seen.ravel()[::n]]
+    if len(s) == 0:
+        s = im[seen]
     if len(s) == 0:
         return np.array([255, 255, 255], np.uint8)
-    s = s[:: max(1, len(s) // 200_000)]
     q = (s >> 3).astype(np.int32)
     key = (q[:, 0] << 10) | (q[:, 1] << 5) | q[:, 2]
-    top = np.bincount(key).argmax()
-    return np.median(s[key == top], 0).astype(np.uint8)
+    most = np.bincount(key).argmax()
+    return np.median(s[key == most], 0).astype(np.uint8)
 
 
 def margins(im: np.ndarray, seen: np.ndarray, view: tuple[float, float] | None = None) -> np.ndarray:
@@ -126,17 +131,17 @@ def _margin(im: np.ndarray, ok: np.ndarray) -> np.ndarray:
         return out
     rim = np.zeros((h, w), bool)
     rim[ys[0] : ys[0] + 4], rim[ys[-1] - 3 : ys[-1] + 1], rim[:, xs[0] : xs[0] + 4], rim[:, xs[-1] - 3 : xs[-1] + 1] = True, True, True, True
-    flat = (cv2.absdiff(im, cv2.blur(im, (3, 3))).max(2) < 5) & ok
-    rest = flat & rim & (im.min(2) < 242)  # white is paper, never a margin
+    flat = (top(cv2.absdiff(im, cv2.blur(im, (3, 3)))) < 5) & ok
+    rest = flat & rim & (low(im) < 242)  # white is paper, never a margin
     paper = paper_color(im, ok).astype(np.int16)
     if paper.sum() < 330 and np.median(im[ok]) < 110:  # a dark board, not a light page in a dark viewer
-        rest &= np.abs(im.astype(np.int16) - paper).max(2) > 12
+        rest &= top(np.abs(im.astype(np.int16) - paper)) > 12
     if rest.sum() < 0.04 * (h + w):
         return out
     c = paper_color(im, rest).astype(np.int16)
     if int(c.max() - c.min()) > 16 or c.max() > 238:  # margins are grey; coloured or nearly white areas belong to a slide
         return out
-    m = (np.abs(im.astype(np.int16) - c).max(2) < 10) & ok
+    m = (top(np.abs(im.astype(np.int16) - c)) < 10) & ok
     n, lab, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=4)
     hit = np.bincount(lab[rim & m], minlength=n)
     marks = _letters(im, ok)
@@ -163,7 +168,7 @@ def _gaps(im: np.ndarray, known: np.ndarray, vh: float) -> np.ndarray:
         return out
     g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.int16)
     paper = int(paper_color(im, known).astype(int).sum() // 3)
-    dark = (np.abs(g - paper) > 110) & (im.max(2).astype(np.int16) - im.min(2) < 40) & known
+    dark = (np.abs(g - paper) > 110) & (top(im).astype(np.int16) - low(im) < 40) & known
     d, k = dark.sum(1), known.sum(1)
     # with a teacher in front, only a short piece of the gap may be known. That is enough if it starts at the rim
     w = known.shape[1]
@@ -239,7 +244,7 @@ def fill(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
 
 def whiten(im: np.ndarray) -> np.ndarray:
     """Video noise on white paper becomes plain white: cleaner print, smaller file."""
-    w = (im.min(2) >= 246) & (im.max(2).astype(np.int16) - im.min(2) < 8)
+    w = (low(im) >= 246) & (top(im).astype(np.int16) - low(im) < 8)
     out = im.copy()
     out[w] = 255
     return out
@@ -250,7 +255,7 @@ def clean_rim(im: np.ndarray, seen: np.ndarray) -> np.ndarray:
     a title bar at the top of a slide is thicker, or coloured."""
     g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.int16)
     paper = int(paper_color(im, seen).astype(int).sum() // 3)
-    grey = im.max(2).astype(np.int16) - im.min(2) < 40
+    grey = top(im).astype(np.int16) - low(im) < 40
     off = np.abs(g - paper) * grey
     out = seen.copy()
     h, w = g.shape
@@ -279,7 +284,7 @@ def trim(im: np.ndarray, seen: np.ndarray, pad: float = 0.014) -> Cut:
     """The part with something on it, plus a little air."""
     h, w = seen.shape
     paper = paper_color(im, seen).astype(np.int16)
-    m = ((np.abs(im.astype(np.int16) - paper).max(2) > 26) & seen).astype(np.uint8)
+    m = ((top(np.abs(im.astype(np.int16) - paper)) > 26) & seen).astype(np.uint8)
     m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     n, _, st, _ = cv2.connectedComponentsWithStats(m)
     s = w / 1920

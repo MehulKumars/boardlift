@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 
 from .job import Job, UserError
+from .rgb import top
 
 MODEL_URL = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net_human_seg.onnx"
 MODEL_SHA = "01eb6a29a5c4d8edb30b56adad9bb3a2a0535338e480724a213e0acfd2d1c73c"
@@ -133,7 +134,7 @@ class Masker:
             pocket = (cv2.morphologyEx(cv2.copyMakeBorder(keep, p, p, p, p, cv2.BORDER_CONSTANT), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (p, p)))[p:-p, p:-p] > 0) & (keep == 0)
             if pocket.any():
                 ground = np.median(small[keep == 0].reshape(-1, 3), 0)
-                keep |= (pocket & (np.abs(cv2.blur(small, (7, 7)).astype(np.float32) - ground).max(2) > 40)).astype(np.uint8)
+                keep |= (pocket & (top(np.abs(cv2.blur(small, (7, 7)).astype(np.float32) - ground)) > 40)).astype(np.uint8)
         g = max(3, W // k // (150 if strict else 90)) | 1
         keep = cv2.dilate(keep, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (g, g)))
         return cv2.resize(keep, (x1 - x0, y1 - y0), interpolation=cv2.INTER_NEAREST) > 0
@@ -163,7 +164,7 @@ def static_overlay(frames: list[np.ndarray], zone: np.ndarray, full: tuple[int, 
     # a webcam room has noise and texture, so compare with the median and accept small wobble
     same = (np.abs(st - med).max(3) < 16).mean(0) > 0.8
     paper = np.median(st[:, ~near].reshape(-1, 3), 0) if (~near).any() else np.array([255.0] * 3)
-    other = np.abs(med - paper).max(2) > 26
+    other = top(np.abs(med - paper)) > 26
     m = same & other & near
     if people is not None:
         m &= cv2.dilate(cv2.resize(people.astype(np.uint8), (W // 4, H // 4), interpolation=cv2.INTER_NEAREST), np.ones((5, 5), np.uint8)) == 0
