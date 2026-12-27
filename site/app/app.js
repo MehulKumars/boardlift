@@ -99,7 +99,6 @@ export function take(file) {
   if (S.job) { toast('Boardlift is still working on another lecture.'); return go('#/working'); }
   Object.assign(S, { file, about: null, thumb: '', problem: null });
   go('#/ready');
-  if (location.hash === '#/ready' && !home.hidden) route();
 }
 const other = () => { const f = $('#file'); f.onchange = () => take(f.files[0]); f.click(); };
 
