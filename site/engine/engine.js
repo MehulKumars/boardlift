@@ -105,10 +105,10 @@ async function call(fn, arg) {
 
 /** Python's errors, sorted into kinds the page can explain. */
 function kind(e) {
-  const s = String(e?.message || e);
+  const s = `${e?.name || ''} ${e?.message || e}`;
   const t = /Trouble: ([a-z-]+)/.exec(s);
   if (t) return t[1];
-  if (/Quota|disk is full|No space left|Errno 28|OSError: \[Errno 51\]/i.test(s)) return 'disk-full';
+  if (/Quota|disk is full|No space available|No space left|Errno 28|OSError: \[Errno 51\]/i.test(s)) return 'disk-full';
   if (/MemoryError|out of memory|Insufficient memory|memory access out of bounds|Array buffer allocation failed|Cannot enlarge memory|bad_alloc|unreachable|table index is out of bounds/i.test(s)) return 'memory';
   if (/too short to have slides/.test(s)) return 'too-short';
   if (/No slides or writing were found/.test(s)) return 'nothing-found';
