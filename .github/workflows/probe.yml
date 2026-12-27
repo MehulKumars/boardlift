@@ -1,6 +1,6 @@
 name: probe
 on: { push: { branches: [probe-webkit] } }
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -8,4 +8,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: npm ci --prefix site && cd probe && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps webkit >/dev/null 2>&1; node run.mjs || true
+      - uses: actions/download-artifact@v7
+        with: { name: site, path: site/dist, run-id: 52103509516, github-token: "${{ github.token }}" }
+      - run: cd probe && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps webkit >/dev/null 2>&1; node run.mjs || true

@@ -1,31 +1,35 @@
 import { webkit } from 'playwright';
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
-const S = '../site/', bunny = readFileSync(S + 'node_modules/mediabunny/dist/bundles/mediabunny.min.mjs');
-const sw0 = readFileSync(S + 'sw.js', 'utf8');
-const SW = {
-  real: sw0,
-  nocache: sw0.replace("isBig(u.pathname) ? 'default' : 'no-cache'", "'no-cache'"),
-  noput: sw0.replace("if (r.ok) {", "if (false) {"),
-  buffered: sw0.replace("function shared(r) {", "async function shared(r) {").replace("new Response(r.body,", "new Response(await r.arrayBuffer(),"),
+import { readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2' };
+const cases = {
+  asis: {}, again: {},
+  nocsp: { '/index.html': (s) => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '') },
+  nosize: {},
+  swlog: { '/sw.js': (s) => s.replace("const u = new URL(e.request.url);", "const u = new URL(e.request.url); if (/mediabunny|helper/.test(u.pathname)) console.log('SW sees', u.pathname, e.request.mode, e.request.destination, e.request.cache);") },
+  nocache: { '/sw.js': (s) => s.replace("isBig(u.pathname) ? 'default' : 'no-cache'", "'no-cache'") },
+  reloadopt: { '/sw.js': (s) => s.replace("isBig(u.pathname) ? 'default' : 'no-cache'", "'reload'") },
 };
-const page0 = `<script type=module>await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;if(!crossOriginIsolated&&!sessionStorage.r){sessionStorage.r=1;setTimeout(()=>location.reload(),500)}</script>`;
-const F = { '/': ['text/html', page0], '/vendor/mediabunny.mjs': ['text/javascript', bunny], '/engine/helper.js': ['text/javascript', readFileSync(S + 'engine/helper.js')],
- '/engine/only.js': ['text/javascript', `import * as M from '../vendor/mediabunny.mjs';postMessage('ok '+Object.keys(M).length)`],
- '/engine/small.js': ['text/javascript', `import {x} from '../vendor/s.mjs';postMessage('ok '+x)`], '/vendor/s.mjs': ['text/javascript', `export const x='s'`],
- '/engine/dyn.js': ['text/javascript', `import('../vendor/mediabunny.mjs').then(m=>postMessage('ok '+Object.keys(m).length),e=>postMessage('no '+e))`] };
-for (const [name, code] of Object.entries(SW)) {
-  F['/sw.js'] = ['text/javascript', code.replace('__BUILD__', 'x').replace('__BIG__', 'y')];
+for (const [name, ch] of Object.entries(cases)) {
   const hits = [];
-  const s = createServer((q, r) => { const p = q.url.split('?')[0], f = F[p]; hits.push(p); r.writeHead(f ? 200 : 404, { 'content-type': f?.[0] || 'text/plain' }); r.end(f?.[1] || ''); });
+  const s = createServer(async (q, r) => { let p = q.url.split('?')[0]; if (p === '/') p = '/index.html'; hits.push(p); try { let b = await readFile('../site/dist' + p); if (ch[p]) b = ch[p](String(b)); r.writeHead(200, { 'content-type': T[extname(p)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
   await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
-  const b = await webkit.launch(), pg = await b.newPage(); pg.on('console', (m) => console.log('   c:', m.text().slice(0, 160)));
-  await pg.goto(`http://127.0.0.1:${s.address().port}/`); await pg.waitForTimeout(2500);
+  const b = await webkit.launch(), pg = await b.newPage({ viewport: { width: 1280, height: 850 } }); pg.on('console', (m) => console.log('   c:', m.text().slice(0, 200)));
+  pg.context().on('serviceworker', (w) => w.on?.('console', (m) => console.log('   sw:', m.text())));
+  await pg.goto(`http://127.0.0.1:${s.address().port}/`); await pg.waitForTimeout(4000);
   console.log('==', name, 'isolated', await pg.evaluate(() => crossOriginIsolated));
-  for (const w of ['small', 'small', 'only', 'only', 'dyn', 'helper', 'helper']) {
-    hits.length = 0;
-    const r = await pg.evaluate((w) => new Promise((ok) => { const k = new Worker('/engine/' + w + '.js', { type: 'module' }); k.onmessage = (e) => ok(typeof e.data === 'string' ? e.data : 'ok ' + e.data.type); k.onerror = (e) => ok('ERROR ' + e.message); setTimeout(() => ok('silence'), 4000); }), w);
-    console.log(w.padEnd(8), r, '| server saw', hits.join(' '));
+  hits.length = 0;
+  for (let i = 0; i < 3; i++) {
+    const r = await pg.evaluate(() => new Promise((ok) => { const k = new Worker('/engine/helper.js', { type: 'module' }); k.onmessage = (e) => ok('ok ' + e.data.type); k.onerror = (e) => ok('ERROR ' + e.message); setTimeout(() => ok('silence'), 4000); }));
+    console.log('worker', i, r, '| server', hits.join(' ')); hits.length = 0;
+  }
+  console.log('fetch', await pg.evaluate(async () => { const r = await fetch('/vendor/mediabunny.mjs'); const t = await r.arrayBuffer(); return [r.status, r.type, t.byteLength, ...['cross-origin-embedder-policy', 'cross-origin-resource-policy', 'content-type'].map((h) => r.headers.get(h))].join(' | '); }));
+  for (const n of ['a', 'b']) {
+    await pg.setInputFiles('#file', { name: n + '.mp4', mimeType: 'video/mp4', buffer: Buffer.from('hello') });
+    await pg.waitForSelector('.trouble h1', { timeout: 15000 }).catch(() => {});
+    console.log('page says:', await pg.textContent('.trouble h1').catch(() => '-'), '|', hits.join(' ')); hits.length = 0;
+    await pg.evaluate(() => { location.hash = '#/'; }); await pg.waitForTimeout(500);
   }
   await b.close(); s.close();
 }
