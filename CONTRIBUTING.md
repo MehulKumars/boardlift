@@ -16,10 +16,12 @@ For the website, see [site/README.md](site/README.md).
 ## Before a pull request
 
 ```
-ruff check .
-pytest -m "not slow"      # seconds
+bash scripts/check.sh     # lint and the quick tests. GitHub runs exactly this
 pytest                    # draws a lecture and converts it, a few minutes
 ```
+
+`git config core.hooksPath .githooks` makes the first one run before every push. A Mac and the whole lecture are tried on
+GitHub every night when something changed.
 
 - One topic per pull request, in small commits.
 - The core runs in the app and on the website. If you change `src/boardlift/core`, both are tested automatically.
