@@ -30,6 +30,6 @@ python -m http.server -d site/dist
 `tests/site.mjs` uses the site like a visitor. The *website* workflow runs it in Chromium, Firefox and WebKit, and publishes only if all three work:
 
 ```
-python demo/make_demo.py lecture.mp4 --length 100
-cd site && VIDEO=../lecture.mp4 node tests/site.mjs chromium
+bash scripts/lecture.sh lecture.webm   # needs ffmpeg and: pip install -e .[dev]
+cd site && VIDEO=../lecture.webm node tests/site.mjs chromium
 ```
