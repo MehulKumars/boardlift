@@ -1,0 +1,34 @@
+# One pull request a month for each group, not one for each package. Security fixes come at once.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7 # a hijacked release is usually noticed within days
+    groups:
+      actions:
+        patterns: ["*"]
+  # The linters are pinned, so a new rule can't turn an unchanged pull request red. The rest of pyproject.toml gives only lowest versions.
+  - package-ecosystem: pip
+    directories: ["/", "/scripts"]
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: ruff
+      - dependency-name: actionlint-py
+    groups:
+      lint:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      website:
+        patterns: ["*"]

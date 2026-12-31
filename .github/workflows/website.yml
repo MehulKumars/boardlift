@@ -3,15 +3,16 @@ name: website
 on:
   push:
     branches: [main]
-    paths: ["site/**", "src/boardlift/core/**", "src/boardlift/__init__.py", ".github/workflows/website.yml"]
+    paths: &paths ["site/**", "!site/**.md", "src/boardlift/core/**", "src/boardlift/__init__.py", "demo/make_demo.py", "scripts/lecture.sh", ".github/workflows/website.yml"]
   pull_request:
-    paths: ["site/**", "src/boardlift/core/**", ".github/workflows/website.yml"]
+    paths: *paths
   workflow_dispatch:
 permissions:
   contents: read
+# A newer commit on a pull request makes its older run pointless. A run on main, which publishes, is never stopped.
 concurrency:
   group: website-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,7 +22,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: npm, cache-dependency-path: site/package-lock.json }
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with: { python-version: "3.13", cache: pip }
       # the packages and the presenter model never change for one version, so they are fetched once
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -31,7 +32,20 @@ jobs:
       - run: npm ci --prefix site
       - run: pip install onnx numpy
       - run: python site/build.py
-      - uses: actions/upload-artifact@v7
+      # The test lecture is drawn once, here, and kept until the drawing changes. Each browser used to draw its own.
+      - id: lecture
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: lecture.webm
+          key: lecture-${{ hashFiles('demo/make_demo.py', 'scripts/lecture.sh', 'src/boardlift/web/fonts/*') }}
+      - if: steps.lecture.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y ffmpeg
+          pip install -e .[dev]
+          bash scripts/lecture.sh lecture.webm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: lecture, path: lecture.webm, retention-days: 7 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: site, path: site/dist, retention-days: 7 }
   try:
     needs: build
@@ -46,25 +60,18 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: npm, cache-dependency-path: site/package-lock.json }
-      - uses: actions/setup-python@v6
-        with: { python-version: "3.13", cache: pip }
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: site, path: site/dist }
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: lecture }
       - run: npm ci --prefix site
       - run: npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: site
-      - name: Draw a short lecture
-        # as VP9, because the test browsers come without H.264
-        run: |
-          sudo apt-get install -y ffmpeg
-          pip install -e .[dev]
-          python demo/make_demo.py lecture.mp4 --fps 8 --scale 0.5 --length 100
-          ffmpeg -v error -i lecture.mp4 -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -b:v 1500k -g 24 -an lecture.webm
       - run: node tests/site.mjs ${{ matrix.browser }}
         working-directory: site
         env: { VIDEO: "${{ github.workspace }}/lecture.webm" }
       - if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "problem-${{ matrix.browser }}", path: "site/problem-*.png", if-no-files-found: ignore }
   # Pages has to be switched on once: Settings > Pages > Source: GitHub Actions. Until then this is skipped, not failed.
   publish:
@@ -89,7 +96,7 @@ jobs:
           if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then echo "yes=true" >> "$GITHUB_OUTPUT"
           else echo "::notice::The website is ready, but GitHub Pages is off. Switch it on under Settings > Pages > Source: GitHub Actions, then run this workflow again."; fi
       - if: steps.on.outputs.yes
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: site, path: dist }
       - if: steps.on.outputs.yes
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -112,17 +119,11 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: npm, cache-dependency-path: site/package-lock.json }
-      - uses: actions/setup-python@v6
-        with: { python-version: "3.13", cache: pip }
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: lecture }
       - run: npm ci --prefix site
       - run: npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: site
-      - name: Draw a short lecture
-        run: |
-          sudo apt-get install -y ffmpeg
-          pip install -e .[dev]
-          python demo/make_demo.py lecture.mp4 --fps 8 --scale 0.5 --length 100
-          ffmpeg -v error -i lecture.mp4 -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -b:v 1500k -g 24 -an lecture.webm
       - run: node tests/site.mjs ${{ matrix.browser }}
         working-directory: site
         env: { VIDEO: "${{ github.workspace }}/lecture.webm", SITE: "${{ needs.publish.outputs.url }}" }

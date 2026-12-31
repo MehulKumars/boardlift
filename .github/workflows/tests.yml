@@ -7,8 +7,31 @@ on:
   workflow_dispatch: # to try a branch before it goes to main
 permissions:
   contents: read
+# A newer commit on a pull request makes its older run pointless. Runs on main are never stopped.
+concurrency:
+  group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      what: ${{ steps.look.outputs.what }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      # A push to main has its documents left out above, and a run by hand checks everything.
+      - id: look
+        env: { BASE: "${{ github.event.pull_request.base.sha }}" }
+        run: |
+          what=code
+          [[ -z "$BASE" ]] || what=$(bash scripts/changed.sh "$BASE")
+          echo "what=$what" | tee -a "$GITHUB_OUTPUT"
+
   quick:
+    needs: changes
+    if: needs.changes.outputs.what == 'code'
     name: ${{ matrix.os }}, Python ${{ matrix.python }}
     strategy:
       fail-fast: false
@@ -18,9 +41,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with: { python-version: "${{ matrix.python }}", cache: pip }
+      # Finds mistakes in the workflows. ShellCheck is already on GitHub's machines, actionlint is not.
+      - if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: pip install --quiet --requirement scripts/lint.txt
       - run: bash scripts/check.sh
         shell: bash
         env: { PYTHON: python }
@@ -28,10 +55,16 @@ jobs:
   # main is locked until a job with this name passes, so do not rename it.
   check:
     if: always()
-    needs: quick
+    needs: [changes, quick]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every version passed
-        run: test "$RESULT" = success
-        env: { RESULT: "${{ needs.quick.result }}" }
+      - name: Every version passed, or only documents changed
+        run: |
+          echo "changes $CHANGES ($WHAT), tests $RESULT"
+          test "$CHANGES" = success
+          test "$RESULT" = success || { test "$RESULT" = skipped && test "$WHAT" = docs; }
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          WHAT: ${{ needs.changes.outputs.what }}
+          RESULT: ${{ needs.quick.result }}

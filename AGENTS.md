@@ -6,6 +6,7 @@ How to set it up is in [CONTRIBUTING.md](CONTRIBUTING.md), and how it works in [
 
 1. Once per copy of the project: `git config core.hooksPath .githooks`. It switches on the push guard.
 2. Run `bash scripts/check.sh`. It is the same command GitHub runs. If it fails here, it fails there.
+   It does nothing when only documents changed (`scripts/changed.sh` decides, on GitHub too).
 3. Push a branch and open a pull request. `main` is locked and takes nothing else.
 
 Never use `git push --no-verify`.
@@ -23,4 +24,4 @@ Never use `git push --no-verify`.
 ## The slow tests
 
 The Mac and the whole lecture run on GitHub every night when something changed. When you change `src/boardlift/core`, run
-`pytest -m slow` here before you push, or start them on your branch: `gh workflow run nightly.yml --ref <branch>`.
+`bash scripts/check.sh --all` here before you push (slow tests, and the website in Chromium), or start them on your branch: `gh workflow run nightly.yml --ref <branch>`.
