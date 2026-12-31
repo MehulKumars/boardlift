@@ -16,12 +16,13 @@ For the website, see [site/README.md](site/README.md).
 ## Before a pull request
 
 ```
-bash scripts/check.sh     # lint and the quick tests. GitHub runs exactly this
-pytest                    # draws a lecture and converts it, a few minutes
+bash scripts/check.sh         # lint and the quick tests. GitHub runs exactly this
+bash scripts/check.sh --all   # also the slow tests, and the website if you touched it
 ```
 
-`git config core.hooksPath .githooks` makes the first one run before every push. A Mac and the whole lecture are tried on
-GitHub every night when something changed.
+`git config core.hooksPath .githooks` makes the first one run before every push. A change to documents only has nothing
+to check. A Mac and the whole lecture are tried on GitHub every night when something changed. `--all` needs Node and
+ffmpeg for the website.
 
 - One topic per pull request, in small commits.
 - The core runs in the app and on the website. If you change `src/boardlift/core`, both are tested automatically.
